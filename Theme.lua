@@ -116,8 +116,9 @@ function T:Window(name, w, h, titleText)
             f.closeBtn = close
         end
     end
-    -- Header geometry: the bar, the close button and the title text all share
-    -- one height and one vertical centre.
+    f:SetSize(w, h)
+    -- Header geometry: the bar, the close button and the title text share one
+    -- height and one vertical centre.
     local dark = self:IsDark()
     local H, top = dark and 24 or 26, dark and 1 or 3
     f.headerHeight, f.headerTop = H, top

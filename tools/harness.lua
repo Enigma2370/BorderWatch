@@ -25,7 +25,7 @@ local defaults = {
   CreateFontString=function(self) return Stub() end, CreateTexture=function(self) return Stub() end,
   GetFrameLevel=function() return 1 end, GetFrameStrata=function(self) return self._strata or "MEDIUM" end,
   SetFrameStrata=function(self,v) self._strata=v end,
-  GetCursorPosition=function() return 0 end, SetEnabled=function(self,v) self._enabled=v end,
+  GetCursorPosition=function() return 0 end, SetEnabled=function(self,v) self._enabled=v end, SetSize=function(self,w,h) self._w=w; self._h=h end,
   GetEffectiveScale=function() return 1 end, GetLeft=function() return 400 end, GetRight=function() return 1180 end,
   Click=function(self) local f=self._scripts and self._scripts.OnClick; if f then f(self,"LeftButton") end end,
 }
@@ -253,6 +253,12 @@ end)
 myRank = "Grunt"; BW:UpdateRoster()
 runTour("non-officer", 12, false)
 myRank = "Centurion"; BW:UpdateRoster()
+
+---------------- regression: the main window must have a size
+run("Main window has a real size (was lost once; window was invisible)", function()
+  BW.UI:Build(); local f = BW.UI.frame
+  check(f._w == 780 and f._h == 560, "size "..tostring(f._w).."x"..tostring(f._h))
+end)
 
 ---------------- v0.9.2 additions
 run("Options page: builds, no old command list, TRP3 tick", function()
