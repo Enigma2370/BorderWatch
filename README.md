@@ -68,4 +68,4 @@ The project is a git repository. Every shipped version is a commit plus an annot
 - `python3 tools/release.py status` shows the current version, the last tag and uncommitted changes.
 - `python3 tools/release.py check` runs the Lua syntax check, the .toc and version consistency checks and the mock-client tests (`tools/harness.lua`).
 - `python3 tools/release.py patch` (or `minor`, or an explicit `X.Y.Z`) cuts a release. Write the new `vX.Y.Z` section at the top of `CHANGELOG.txt` first. The tool bumps the version everywhere, runs every check, commits, tags, and builds `dist/BorderWatch-vX.Y.Z.zip` with every addon file.
-- A version number is never reused. `git log --oneline --decorate` shows the history and `git diff v0.9.1 v0.9.3` shows what changed between releases.
+- A version number is never reused. `git log --oneline --decorate` shows the history and `git diff v0.9.1 v0.9.2` shows what changed between releases.

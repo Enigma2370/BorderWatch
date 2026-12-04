@@ -3,48 +3,6 @@ Guild addon for <Barrens Border Watch> on WoW Forever.
 Newest version first.
 
 ==========================================================================
-v0.9.6
-==========================================================================
-- Title bar: now copied from Blizzard's own window templates (the same ones
-  the Guild window uses) instead of hand-measured values. The bar is the
-  template's 17px height, the title text sits where Blizzard puts it, and
-  the close button is the stock one. The Options button is sized to the bar
-  and centred on the close button. All custom header re-anchoring is gone.
-
-==========================================================================
-v0.9.5
-==========================================================================
-- Title bar: measured against a real screenshot. The Blizzard header art is
-  only about 19px tall, so the close button, Options button and title text
-  are now sized to fit it and centred on its middle line (they were sitting
-  about 5px low and the close button was taller than the bar).
-
-==========================================================================
-v0.9.4
-==========================================================================
-- Fixed: the window wouldn't open in v0.9.3 (and the last 0.9.2 build).
-  A header-alignment edit accidentally removed the line that sets the
-  window's size, so it opened at zero size, invisible, with no error.
-  The size is back, and the test suite now fails if the main window ever
-  loses its size.
-
-==========================================================================
-v0.9.3
-==========================================================================
-- Title bar: the header bar, close button and title now share one height
-  and centre line (26 px Blizzard, 24 px Dark); the title is
-  centred on it, and the Options button sits level with the close button.
-- Options shows the short command list (/bbw, /bbw options, /bbw help);
-  /bbw help prints it in chat.
-- Fixed: if the title bar adjustments are rejected by the client, the window
-  now keeps the default look instead of failing to open, and /bbw prints
-  the error if the window can't be built.
-- Version control: the project is now a git repository with one tag per
-  release, and tools/release.py cuts releases (see VERSION CONTROL in
-  the README). Earlier 0.9.2 builds were re-sent under the same number;
-  from here every shipped zip has its own version.
-
-==========================================================================
 v0.9.2
 ==========================================================================
 - Version numbering is back on 0.9.x. The previous build was labelled
@@ -76,6 +34,12 @@ v0.9.2
   moved into Options or have buttons in the tabs.
 - Guild window docking now sits beside the guild window's side tabs
   instead of on top of them.
+- Options page: the command list is back (/bbw, /bbw options, /bbw help;
+  /bbw help prints it in chat). If the window can't be built, /bbw now
+  prints the error.
+- Version control: the project is a git repository with tools/release.py
+  (see "Version control" in the README). Builds numbered 0.9.3 to 0.9.6
+  were only interim fixes to this release and are folded into it here.
 
 ==========================================================================
 v0.9.1 (was labelled 0.10.0)
