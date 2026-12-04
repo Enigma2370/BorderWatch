@@ -4,16 +4,19 @@ A small guild addon for WoW Forever.
 
 - **Home**: message of the day, guild information, who's online, upcoming events, plus Guild Rules, Ranks Info and Events Info pages that officers can edit.
 
-- **Roster**: Blizzard's guild roster rebuilt inside Border Watch: name, level, class, rank, zone, note and last online, with sortable columns, search and a Show offline toggle. Click a member for the pop-out: notes (editable if your rank allows it), whisper, invite, their Border Watch professions, and their Total RP 3 profile. Promote, demote and remove stay in Blizzard's guild window (the **Guild window** button opens it).
-- **Total RP 3** (optional): if you have Total RP 3, members whose profile you've seen get an **RP** button on the Roster page and the Home online list, and an **RP Profile** button in the pop-out. **Request RP** asks an online member for their profile. Border Watch only reads what Total RP 3 already has on your computer.
+- **Roster**: Blizzard's guild roster rebuilt inside Border Watch: name, level, class, rank, zone, note and last online, with sortable columns, search and a Show offline toggle. Click a member for the pop-out: public and officer notes (read only, the game won't let addons change them), whisper, invite, their Border Watch professions, their Player notes (officers) and their Total RP 3 profile. Promote, demote and remove stay in Blizzard's guild window (the **Guild window** button opens it).
+- **Total RP 3** (optional): if you have Total RP 3, the Roster pop-out has a **TRP Profile** button that opens the member's roleplay profile in Total RP 3's own window. **Request TRP** asks an online member for their profile if you haven't seen it yet. Border Watch only reads what Total RP 3 already has on your computer.
 - **Professions**: grouped by profession, with the highest skill listed first. Click a header to fold it. Opening a profession window shares your recipes. Search a recipe name, or a profession name, to see who can craft it. **Recipes** lists everything a member knows, and **Open** shows their actual profession window, the same as clicking their profession link in chat.
 - **Guild Bank**: a copy of the real guild vault, with the same tabs and the same 98-slot grid. It updates whenever anyone with the addon opens the vault. Search fades out non-matching slots. Click an item to request it, or shift-click to link it. List view gives a searchable list that also covers bank alts.
 - **Requests**: inside the Guild Bank tab. Click an item in the vault, or use + New request in the requests window. Officers open **Requests** to mark requests done or denied. Members open **My requests** to see or cancel their own.
 - **Promotions**: three sections.
   - **Members**: a checklist for every member, built from the rank sheet. Day counts and event attendance are tracked automatically. Officers tick off RP events, Discord, council votes and similar items, and can adjust the counters with +/-. Members pick the rank they're going for, and a "Ready only" filter shows who can be promoted.
   - **Events**: upcoming guild events from the in-game calendar (sign up in the calendar). Officers press **Log event** to record whoever is in their party or raid, and that counts toward promotions. Logged attendance is listed below.
-  - **Officer notes** (officers only): timestamped notes per member, each opened in its own window. These go out only over the guild's officer channel, so they never reach a non-officer's computer.
+  - **Player notes** (officers only): timestamped notes per member, each opened in its own window. The same notes also show in the Roster pop-out, and you can add or delete them from either place. These go out only over the guild's officer channel, so they never reach a non-officer's computer.
 - **Recruitment** (officers only): preset messages shared among officers. Officers can add, edit, delete and post them. Post sends the message straight to the channel from your click, like a macro. Each channel has its own 5-minute cooldown, shared across the guild. Zone channels count per zone, so General in the Barrens and General in Orgrimmar are tracked separately. Pick a channel from the dropdown, then hit Post on a message or Post next message to rotate through them. A reminder pops up on a timer, and when anyone posts, everyone's timer resets.
+
+## Welcome tour
+The first time you open Border Watch it walks you through every tab, starting with Home. Replay it with `/bbw tour` or the **Take the tour** button on the Settings page.
 
 ## Guild window
 Blizzard's guild window gets a **Border Watch** button. Turn on docking and Border Watch opens beside the guild window and closes with it.
@@ -37,6 +40,7 @@ Every guild member needs the addon for syncing to work. The version in the windo
 | `/bbw` | Open the window (it's also in the minimap addon menu) |
 | `/bbw post` | Officers only: open Recruitment (posting needs a click on Post) |
 | `/bbw bankalt` | Turn bank alt on or off for this character |
+| `/bbw tour` | Replay the welcome tour |
 | `/bbw roster` | Open the guild roster |
 | `/bbw rp Name` | Open a guild member's Total RP 3 profile |
 | `/bbw requests` | Open guild bank requests |

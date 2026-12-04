@@ -1230,7 +1230,7 @@ StaticPopupDialogs["BORDERWATCH_EVENT"] = {
 }
 
 ---------------------------------------------------------------------------
--- Officer notes window (one member at a time)
+-- Player notes window (one member at a time)
 ---------------------------------------------------------------------------
 local notesFrame
 local function OpenNotes(member)
@@ -1297,7 +1297,7 @@ local function OpenNotes(member)
 
         function f:Refresh()
             if not self:IsShown() or not self.member then return end
-            self.title:SetText("Officer notes: " .. BW:ColorName(self.member))
+            self.title:SetText("Player notes: " .. BW:ColorName(self.member))
             local notes = N:For(self.member)
             local y = 0
             for i, n in ipairs(notes) do
@@ -1339,9 +1339,10 @@ local function OpenNotes(member)
     notesFrame:Show()
     notesFrame:Refresh()
 end
+UI.OpenNotes = OpenNotes -- (the Roster pop-out has a button for it)
 
 ---------------------------------------------------------------------------
--- Promotions page: Members / Events / Officer notes
+-- Promotions page: Members / Events / Player notes
 ---------------------------------------------------------------------------
 local READY = "|TInterface\\RaidFrame\\ReadyCheck-Ready:14|t"
 local NOT_READY = "|TInterface\\RaidFrame\\ReadyCheck-Waiting:14|t"
@@ -1458,8 +1459,8 @@ local function BuildMembersView(page, view)
         d.events[i] = cb
     end
 
-    -- section: officer notes (officers only)
-    d.notesHeader = Label(d, "Officer notes", "GameFontNormal")
+    -- section: player notes (officers only; the Roster pop-out shows the same notes)
+    d.notesHeader = Label(d, "Player notes", "GameFontNormal")
     d.notesHeader:SetPoint("BOTTOMLEFT", 10, 34)
     d.notesPreview = Label(d, "", "GameFontHighlightSmall")
     d.notesPreview:SetPoint("BOTTOMLEFT", 10, 14)
@@ -1586,7 +1587,7 @@ local function BuildMembersView(page, view)
 
         if officer then
             local notes = BW.Notes:For(selected)
-            d.notesHeader:SetText("Officer notes  |cff888888(" .. #notes .. ")|r")
+            d.notesHeader:SetText("Player notes  |cff888888(" .. #notes .. ")|r")
             d.notesPreview:SetText(#notes > 0
                 and ("|cff888888" .. BW:Short(notes[1].by or "?") .. ":|r " .. notes[1].text)
                 or "|cff888888No notes yet.|r")
@@ -1762,7 +1763,7 @@ local function BuildEventsView(page, view)
 end
 
 local function BuildNotesView(page, view)
-    local title = Label(view, "Officer notes", "GameFontNormalLarge")
+    local title = Label(view, "Player notes", "GameFontNormalLarge")
     title:SetPoint("TOPLEFT", 4, -2)
     local hint = Label(view, "Private to officers. Click a member to read or add notes; for new ones, use Open notes in the Members view.", "GameFontDisableSmall")
     hint:SetPoint("TOPLEFT", 4, -24)
@@ -1794,7 +1795,7 @@ local function BuildPromotions(page)
     local defs = {
         { key = "members", label = "Members", memberLabel = "My progress", build = BuildMembersView },
         { key = "events", label = "Events", build = BuildEventsView },
-        { key = "notes", label = "Officer notes", build = BuildNotesView, officer = true },
+        { key = "notes", label = "Player notes", build = BuildNotesView, officer = true },
     }
     for i, def in ipairs(defs) do
         local b = BW.Theme:Button(page, def.label, 120, 20)
@@ -1809,6 +1810,10 @@ local function BuildPromotions(page)
         views[def.key] = v
     end
     page.views = views -- (used by the test suite)
+    page.tabs = tabs
+    function page:ShowView(key) -- (used by the welcome tour)
+        if views[key] then current = key; page:Refresh() end
+    end
 
     function page:Refresh()
         local officer = BW:IsOfficer()
@@ -2001,14 +2006,8 @@ local function BuildOverview(page, view)
         local list = {}
         local TRP = BW.TRP3
         for _, o in ipairs(online) do
-            -- Total RP 3: an RP button when you've seen their profile
-            local buttons
-            if TRP:Available() and TRP:UnitID(o.name) then
-                buttons = { { label = "RP", width = 28, onClick = function() TRP:Open(o.name) end } }
-            end
             list[#list + 1] = {
                 text = BW:ColorName(o.name):gsub("|T.-|t", "") .. "  |cff888888" .. tostring(o.r.rankName or "") .. "|r",
-                buttons = buttons,
                 onClick = function() Whisper(o.name) end,
                 onRightClick = function() BW.Roster:OpenMember(o.name) end,
                 tooltip = function(tt)
@@ -2179,6 +2178,10 @@ local function BuildHome(page)
         views[def.key] = v
     end
     page.views = views -- (used by the test suite)
+    page.tabs = tabs
+    function page:ShowView(key) -- (used by the welcome tour)
+        if views[key] then current = key; page:Refresh() end
+    end
 
     function page:Refresh()
         for _, def in ipairs(defs) do
@@ -2195,6 +2198,7 @@ end
 local COMMANDS = {
     { "/bbw", "Open or close the Border Watch window" },
     { "/bbw sync", "Ask the guild for fresh data" },
+    { "/bbw tour", "Replay the welcome tour" },
     { "/bbw roster", "Open the guild roster" },
     { "/bbw rp Name", "Open a guild member's Total RP 3 profile" },
     { "/bbw requests", "Open guild bank requests" },
@@ -2298,6 +2302,14 @@ local function BuildSettings(page)
     local reset = T:Button(page, "Reset position", 120, 22)
     reset:SetPoint("LEFT", test, "RIGHT", 6, 0)
     reset:SetScript("OnClick", function() BW.Notify:ResetPosition() end)
+
+    -- Getting started
+    Section(page, "Getting started", L, -340)
+    local tour = T:Button(page, "Take the tour", 130, 22)
+    tour:SetPoint("TOPLEFT", L, -362)
+    tour:SetScript("OnClick", function() BW.Onboarding:Start() end)
+    local tourHint = Label(page, "A quick walk through every tab.", "GameFontDisableSmall")
+    tourHint:SetPoint("LEFT", tour, "RIGHT", 10, 0)
 
     -- Officers (right column)
     page.officerHead = Section(page, "Officers", R2, -4)
@@ -2439,6 +2451,7 @@ function UI:Build()
         GameTooltip:Show()
     end)
     gear:SetScript("OnLeave", GameTooltip_Hide)
+    f.gear = gear
     f:HookScript("OnDragStart", function() UI.docked = false end)
 
     f.tabs = {}
@@ -2466,6 +2479,10 @@ function UI:Build()
     f:SetScript("OnShow", function()
         UI:Refresh()
         if UI.current == "bank" then AutoOpenRequests() end
+        if BW.Onboarding then BW.Onboarding:MaybeStart() end -- first time only
+    end)
+    f:HookScript("OnHide", function()
+        if BW.Onboarding then BW.Onboarding:Stop() end
     end)
     self.frame = f
     self:ShowPage("home")

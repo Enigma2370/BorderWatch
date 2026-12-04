@@ -3,6 +3,39 @@ Guild addon for <Barrens Border Watch> on WoW Forever.
 Newest version first.
 
 ==========================================================================
+v0.10.0
+==========================================================================
+- New: welcome tour. The first time anyone opens Border Watch it walks
+  them through every tab, starting with Home (Overview, Guild Rules, Ranks
+  Info, Events Info), then Roster, Professions, Guild Bank, Recruitment,
+  Promotions (Members, Events, Player notes) and Settings. Each step opens
+  the real tab and highlights it. Steps for officer-only tabs are skipped
+  for everyone else. Replay it with /bbw tour or "Take the tour" on the
+  Settings page. Esc or Skip tour ends it.
+- Fixed: the Total RP 3 buttons did nothing. Total RP 3's "open profile"
+  call only switches pages inside its own window; it never opens the
+  window. Border Watch now opens the Total RP 3 window first and lifts it
+  above Border Watch (it used to sit behind it). Also fixed in the same
+  area: finding members on first-and-last-name realms like Forever (TRP3
+  files them by full name, no realm), the experience labels, profile icons,
+  and the live-update hook that refreshes the lists when TRP3 learns
+  something new.
+- Roster: the RP Name column and the RP buttons on the rows are gone. The
+  only TRP button is "TRP Profile" in the member pop-out (it says "Request
+  TRP" when you haven't seen their profile yet and they're online).
+  Hovering a name still shows a short RP summary.
+- Roster pop-out: public and officer notes are display only (the game
+  blocks addons from changing them), so their Save buttons are gone.
+- Renamed: Promotions "Officer notes" is now "Player notes" (tab, header
+  and window). Same notes, same privacy: officers only, sent only over the
+  officer channel.
+- New: a Player notes section in the Roster pop-out (officers). It shows
+  the same notes as the Promotions tab. Add or delete notes from either
+  place and the other updates straight away.
+- Home > Overview online list: the RP button is gone too. Right-click a
+  name for the member pop-out.
+
+==========================================================================
 v0.9.0
 ==========================================================================
 - New Roster tab, between Home and Professions. A rebuild of Blizzard's

@@ -3,21 +3,22 @@
 -- A rebuild of Blizzard's guild roster (name, level, class, rank, zone, note,
 -- last online) with sorting, search and an offline toggle. Click a member to
 -- open the pop-out: the details Blizzard's own member window shows, plus
--- their Border Watch professions and a Total RP 3 profile button.
+-- their Border Watch professions, their Player notes (the same notes as the
+-- Promotions tab) and a TRP Profile button for Total RP 3.
 --
 -- What can and can't be done from an addon:
---   Works here:   viewing everything, editing public/officer notes (when your
---                 rank allows it), whisper, invite, opening the TRP3 profile.
---   Display only: promote / demote / remove, and anything that needs the
---                 real guild window. Those buttons open Blizzard's window, the
---                 same way "Edit MotD" does on the Home page.
+--   Works here:   viewing everything, whisper, invite, opening the TRP3
+--                 profile, and Player notes (add / delete, officers only).
+--   Display only: Blizzard's public and officer notes (the game blocks
+--                 addons from changing them), and promote / demote / remove.
+--                 Those buttons open Blizzard's window, the same way "Edit
+--                 MotD" does on the Home page.
 local _, BW = ...
 local RS = BW:NewModule("Roster")
 
 local ROW_H, MAX_ROWS, GAP = 20, 800, 4
 local CLASS_TEX = "Interface\\GLUES\\CHARACTERCREATE\\UI-CHARACTERCREATE-CLASSES"
 local QUESTION = "Interface\\Icons\\INV_Misc_QuestionMark"
-local NOTE_MAX = 31 -- Blizzard's limit for public and officer notes
 
 ---------------------------------------------------------------------------
 -- Small helpers
@@ -99,14 +100,7 @@ local function Perm(fnName)
     return v and true or false
 end
 
-local function CanEditPublic(name)
-    local p = Perm("CanEditPublicNote")
-    if p == nil then return name == BW:Me() end
-    return p
-end
-
 local function CanViewOfficer() return Perm("CanViewOfficerNote") == true end
-local function CanEditOfficer() return Perm("CanEditOfficerNote") == true end
 
 -- A member's professions from the guild data Border Watch already syncs.
 -- Returns a list { prof, skill, max, recipes = {ids}, link } and when it was updated.
@@ -149,47 +143,11 @@ local function SearchBox(parent, onChange)
 end
 
 ---------------------------------------------------------------------------
--- Notes (public / officer). Falls back to Blizzard's guild window.
----------------------------------------------------------------------------
-function RS:FindIndex(name)
-    for i = 1, (GetNumGuildMembers() or 0) do
-        local n = GetGuildRosterInfo(i)
-        if type(n) == "string" and not BW.IsSecret(n) and BW:NormalizeName(n) == name then return i end
-    end
-end
-
-function RS:SaveNote(name, isPublic, text)
-    text = tostring(text or ""):gsub("[\r\n]", " "):sub(1, NOTE_MAX)
-    local ok = false
-    local legacy = rawget(_G, isPublic and "GuildRosterSetPublicNote" or "GuildRosterSetOfficerNote")
-    local index = self:FindIndex(name)
-    if legacy and index then ok = pcall(legacy, index, text) end
-    if not ok and C_GuildInfo and C_GuildInfo.SetNote then
-        local r = BW.roster[name]
-        if r and r.guid then ok = pcall(C_GuildInfo.SetNote, r.guid, text, isPublic) end
-    end
-    if ok then
-        local r = BW.roster[name]
-        if r then r[isPublic and "note" or "officerNote"] = text end
-        RS.lastRequest = 0
-        RequestRoster()
-        BW:Print((isPublic and "Public" or "Officer") .. " note saved for " .. BW:Short(name) .. ".")
-    else
-        BW:Print("This client won't let Border Watch change that note. Opening Blizzard's guild window instead.")
-        BW.Docs.OpenGuildWindow()
-    end
-    return ok
-end
-
----------------------------------------------------------------------------
 -- The pop-out
 ---------------------------------------------------------------------------
 local MAX_PROF_ROWS = 7
 
-local function SetEditable(eb, on)
-    if on then eb:Enable(); eb:SetTextColor(1, 1, 1) else eb:Disable(); eb:SetTextColor(0.7, 0.7, 0.7) end
-end
-
+-- A read-only boxed line (Blizzard's public and officer notes).
 local function NoteField(f, y, caption)
     local T = BW.Theme
     local cap = Label(f, caption, "GameFontNormalSmall")
@@ -197,20 +155,13 @@ local function NoteField(f, y, caption)
     local box = CreateFrame("Frame", nil, f, "BackdropTemplate")
     T:Panel(box, 0.6)
     box:SetPoint("TOPLEFT", 16, y - 16)
-    box:SetPoint("TOPRIGHT", -84, y - 16)
+    box:SetPoint("TOPRIGHT", -16, y - 16)
     box:SetHeight(24)
-    local eb = CreateFrame("EditBox", nil, box)
-    eb:SetPoint("TOPLEFT", 6, -4)
-    eb:SetPoint("BOTTOMRIGHT", -6, 4)
-    eb:SetAutoFocus(false)
-    eb:SetFontObject(ChatFontNormal)
-    eb:SetMaxLetters(NOTE_MAX)
-    eb:SetScript("OnEscapePressed", eb.ClearFocus)
-    box:EnableMouse(true)
-    box:SetScript("OnMouseDown", function() eb:SetFocus() end)
-    local save = T:Button(f, "Save", 62, 24)
-    save:SetPoint("TOPRIGHT", -16, y - 16)
-    return { caption = cap, box = box, edit = eb, save = save }
+    local text = Label(box, "", "GameFontHighlightSmall")
+    text:SetPoint("LEFT", 8, 0)
+    text:SetPoint("RIGHT", -8, 0)
+    text:SetWordWrap(false)
+    return { caption = cap, box = box, text = text }
 end
 
 local function ProfRow(f, i, y)
@@ -239,7 +190,7 @@ function RS:MemberFrame()
     local T, TRP, P = BW.Theme, BW.TRP3, BW.Professions
     local f = CreateFrame("Frame", "BorderWatchMemberFrame", UIParent, "BackdropTemplate")
     T:Panel(f, 0.97, true)
-    f:SetSize(420, 590)
+    f:SetSize(420, 730)
     f:SetPoint("CENTER", UIParent, "CENTER", 600, 0)
     f:SetFrameStrata("DIALOG")
     f:EnableMouse(true)
@@ -286,7 +237,7 @@ function RS:MemberFrame()
     f.invite = T:Button(f, "Invite", 80, 22)
     f.invite:SetPoint("LEFT", f.whisper, "RIGHT", 6, 0)
     f.invite:SetScript("OnClick", function() Invite(f.member) end)
-    f.rp = T:Button(f, "RP Profile", 100, 22)
+    f.rp = T:Button(f, "TRP Profile", 100, 22)
     f.rp:SetPoint("LEFT", f.invite, "RIGHT", 6, 0)
     f.rp:SetScript("OnClick", function()
         if f.rpMode == "open" then TRP:Open(f.member) elseif f.rpMode == "request" then TRP:Request(f.member) end
@@ -303,19 +254,9 @@ function RS:MemberFrame()
         tt:AddLine("Promote, demote and remove members there. An addon can't do those for you.", 0.8, 0.8, 0.8, true)
     end)
 
-    -- notes
+    -- Blizzard's notes (read only: the game doesn't let addons change them)
     f.pub = NoteField(f, -100, "Public note")
     f.off = NoteField(f, -148, "Officer note")
-    f.pub.save:SetScript("OnClick", function()
-        RS:SaveNote(f.member, true, f.pub.edit:GetText())
-        f.pub.edit:ClearFocus()
-    end)
-    f.off.save:SetScript("OnClick", function()
-        RS:SaveNote(f.member, false, f.off.edit:GetText())
-        f.off.edit:ClearFocus()
-    end)
-    f.pub.edit:SetScript("OnEnterPressed", function() f.pub.save:Click() end)
-    f.off.edit:SetScript("OnEnterPressed", function() f.off.save:Click() end)
 
     -- Total RP 3
     f.rpHead = Label(f, "Roleplay  |cff888888Total RP 3|r", "GameFontNormal")
@@ -359,6 +300,98 @@ function RS:MemberFrame()
     f.profEmpty:SetWidth(384)
     f.profEmpty:SetWordWrap(true)
 
+    -- Player notes (Border Watch's own notes, shared with the Promotions tab)
+    local N = BW.Notes
+    local PN_TOP = -548
+    f.pnHead = Label(f, "Player notes", "GameFontNormal")
+    f.pnHead:SetPoint("TOPLEFT", 18, PN_TOP)
+    f.pnAll = T:Button(f, "Open window", 100, 18)
+    f.pnAll:SetPoint("TOPRIGHT", -16, PN_TOP + 3)
+    f.pnAll:SetScript("OnClick", function() if f.member and BW.UI.OpenNotes then BW.UI.OpenNotes(f.member) end end)
+    local pnBox = CreateFrame("Frame", nil, f, "BackdropTemplate")
+    T:Panel(pnBox, 0.35)
+    pnBox:SetPoint("TOPLEFT", 16, PN_TOP - 18)
+    pnBox:SetPoint("TOPRIGHT", -16, PN_TOP - 18)
+    pnBox:SetHeight(92)
+    f.pnBox = pnBox
+    local pnScroll = CreateFrame("ScrollFrame", nil, pnBox, "UIPanelScrollFrameTemplate")
+    pnScroll:SetPoint("TOPLEFT", 4, -4)
+    pnScroll:SetPoint("BOTTOMRIGHT", -24, 4)
+    local pnChild = CreateFrame("Frame", nil, pnScroll)
+    pnChild:SetSize(1, 1)
+    pnScroll:SetScrollChild(pnChild)
+    pnScroll:SetScript("OnSizeChanged", function(_, w) pnChild:SetWidth(w) end)
+    f.pnChild, f.pnCards = pnChild, {}
+    f.pnEmpty = Label(pnBox, "", "GameFontDisableSmall")
+    f.pnEmpty:SetPoint("TOPLEFT", 10, -10)
+    local addBox = CreateFrame("Frame", nil, f, "BackdropTemplate")
+    T:Panel(addBox, 0.6)
+    addBox:SetPoint("TOPLEFT", 16, PN_TOP - 116)
+    addBox:SetPoint("TOPRIGHT", -88, PN_TOP - 116)
+    addBox:SetHeight(46)
+    local pnEdit = CreateFrame("EditBox", nil, addBox)
+    pnEdit:SetMultiLine(true)
+    pnEdit:SetAutoFocus(false)
+    pnEdit:SetFontObject(ChatFontNormal)
+    pnEdit:SetMaxLetters(N.MAX_LEN)
+    pnEdit:SetPoint("TOPLEFT", 6, -5)
+    pnEdit:SetPoint("BOTTOMRIGHT", -6, 5)
+    pnEdit:SetScript("OnEscapePressed", pnEdit.ClearFocus)
+    addBox:EnableMouse(true)
+    addBox:SetScript("OnMouseDown", function() pnEdit:SetFocus() end)
+    f.pnEdit, f.pnAddBox = pnEdit, addBox
+    f.pnAdd = T:Button(f, "Add note", 66, 46)
+    f.pnAdd:SetPoint("TOPRIGHT", -16, PN_TOP - 116)
+    f.pnAdd:SetScript("OnClick", function()
+        local text = pnEdit:GetText()
+        if f.member and text and text:match("%S") then
+            N:Add(f.member, text)
+            pnEdit:SetText("")
+            pnEdit:ClearFocus()
+        end
+    end)
+    f.pnParts = { f.pnHead, f.pnAll, pnBox, addBox, f.pnAdd }
+
+    function f:RefreshNotes()
+        if not self:IsShown() then return end
+        local officer = BW:IsOfficer()
+        for _, w in ipairs(self.pnParts) do w:SetShown(officer) end
+        self:SetHeight(officer and 730 or 560)
+        if not officer or not self.member then return end
+        local notes = N:For(self.member)
+        self.pnHead:SetText("Player notes  |cff888888(" .. #notes .. ")  private to officers|r")
+        local y = 0
+        for i, n in ipairs(notes) do
+            local c = self.pnCards[i]
+            if not c then
+                c = CreateFrame("Frame", nil, self.pnChild, "BackdropTemplate")
+                T:Panel(c, 0.35)
+                c.meta = Label(c, "", "GameFontDisableSmall")
+                c.meta:SetPoint("TOPLEFT", 6, -4)
+                c.text = Label(c, "", "GameFontHighlightSmall")
+                c.text:SetPoint("TOPLEFT", 6, -18)
+                c.text:SetWordWrap(true)
+                c.del = T:Button(c, "Delete", 50, 16)
+                c.del:SetPoint("TOPRIGHT", -4, -3)
+                self.pnCards[i] = c
+            end
+            c:ClearAllPoints()
+            c:SetPoint("TOPLEFT", 0, -y)
+            c:SetPoint("RIGHT", self.pnChild, "RIGHT")
+            c.text:SetWidth(math.max(100, (self.pnChild:GetWidth() or 340) - 12))
+            c.meta:SetText(BW:ColorName(n.by or "?"):gsub("|T.-|t", "") .. "  |cff888888" .. date("%m/%d/%Y %I:%M %p", n.t) .. "|r")
+            c.text:SetText(Esc(n.text))
+            local h = (c.text:GetStringHeight() or 12) + 24
+            c:SetHeight(h)
+            c.del:SetScript("OnClick", function() N:Delete(self.member, n.id) end)
+            c:Show()
+            y = y + h + 4
+        end
+        for i = #notes + 1, #self.pnCards do self.pnCards[i]:Hide() end
+        self.pnChild:SetHeight(math.max(1, y))
+        self.pnEmpty:SetText(#notes == 0 and "No notes yet. Type one below and press Add note." or "")
+    end
+
     function f:Refresh()
         if not self:IsShown() or not self.member then return end
         local name = self.member
@@ -388,29 +421,24 @@ function RS:MemberFrame()
         self.invite:SetEnabled(online and not isMe and true or false)
         if not TRP:Available() then
             self.rpMode, self.rpTip = nil, "Total RP 3 isn't installed. With it, guild members' roleplay profiles open from here."
-            self.rp:SetText("RP Profile"); self.rp:SetEnabled(false)
+            self.rp:SetText("TRP Profile"); self.rp:SetEnabled(false)
         elseif TRP:UnitID(name) then
             self.rpMode, self.rpTip = "open", "Open their profile in Total RP 3."
-            self.rp:SetText("RP Profile"); self.rp:SetEnabled(true)
+            self.rp:SetText("TRP Profile"); self.rp:SetEnabled(true)
         elseif online and not isMe and TRP:CanRequest() then
             self.rpMode, self.rpTip = "request", "You haven't seen a profile for them yet. Ask them for it."
-            self.rp:SetText("Request RP"); self.rp:SetEnabled(true)
+            self.rp:SetText("Request TRP"); self.rp:SetEnabled(true)
         else
             self.rpMode, self.rpTip = nil, "No Total RP 3 profile seen for them yet. Profiles arrive when you're near them while they're online."
-            self.rp:SetText("RP Profile"); self.rp:SetEnabled(false)
+            self.rp:SetText("TRP Profile"); self.rp:SetEnabled(false)
         end
 
-        -- notes
-        local canPub = r and CanEditPublic(name) or false
-        if not self.pub.edit:HasFocus() then self.pub.edit:SetText(r and r.note or "") end
-        SetEditable(self.pub.edit, canPub)
-        self.pub.save:SetShown(canPub)
+        -- Blizzard's notes (read only)
+        self.pub.text:SetText(r and r.note and r.note ~= "" and Esc(r.note) or Grey("(none)"))
         local canSee = r and CanViewOfficer() or false
-        local canEdit = canSee and CanEditOfficer()
-        for _, w in ipairs({ self.off.caption, self.off.box, self.off.edit }) do w:SetShown(canSee) end
-        if canSee and not self.off.edit:HasFocus() then self.off.edit:SetText(r.officerNote or "") end
-        SetEditable(self.off.edit, canEdit)
-        self.off.save:SetShown(canEdit)
+        for _, w in ipairs({ self.off.caption, self.off.box }) do w:SetShown(canSee) end
+        if canSee then self.off.text:SetText(r.officerNote and r.officerNote ~= "" and Esc(r.officerNote) or Grey("(none)")) end
+        self:RefreshNotes()
 
         -- Total RP 3
         local info = TRP:Available() and TRP:Info(name) or nil
@@ -428,7 +456,7 @@ function RS:MemberFrame()
                 .. "Get close to " .. Esc(BW:Short(name)) .. " or ask for it."))
             self.rpReq:SetShown(self.rpMode == "request")
         else
-            self.rpIcon:SetTexture(info.icon or "Interface\\Icons\\INV_Misc_Book_09")
+            TRP:SetIcon(self.rpIcon, info)
             self.rpName:SetText(TRP.ColoredName(info) or Grey("Profile has no name"))
             self.rpTitle:SetText(info.title or "")
             local lines = {}
@@ -502,6 +530,7 @@ function RS:MemberFrame()
     BW:Listen("ROSTER_CHANGED", function() f:Refresh() end)
     BW:Listen("PROFS_CHANGED", function() f:Refresh() end)
     BW:Listen("TRP3_CHANGED", function() f:Refresh() end)
+    BW:Listen("NOTES_CHANGED", function() f:RefreshNotes() end)
     f:SetScript("OnShow", function() f:Refresh() end)
     self.mf = f
     return f
@@ -523,7 +552,6 @@ end
 ---------------------------------------------------------------------------
 local COLS = {
     { key = "name",  title = "Name",        w = 110, sort = true },
-    { key = "rp",    title = "RP Name",     w = 104, trp = true },
     { key = "level", title = "Lvl",         w = 30,  sort = true },
     { key = "class", title = "Class",       w = 74,  sort = true },
     { key = "rank",  title = "Rank",        w = 92,  sort = true },
@@ -546,11 +574,6 @@ end
 
 local CELL = {
     name = function(e) return e.online and ClassColored(e.classFile, Esc(BW:Short(e.name))) or Grey(Esc(BW:Short(e.name))) end,
-    rp = function(e)
-        local n = e.info and BW.TRP3.ColoredName(e.info)
-        if not n then return Grey("-") end
-        return e.online and n or Grey(e.info.name)
-    end,
     level = function(e) return e.online and tostring(e.r.level or "?") or Grey(tostring(e.r.level or "?")) end,
     class = function(e)
         local n = Esc(ClassName(e.r))
@@ -567,14 +590,11 @@ local CELL = {
 }
 
 -- Work out where each column goes for this width.
-local function ComputeLayout(width, trp)
-    local rpBtn = trp and 30 or 0
-    local active, used = {}, rpBtn
+local function ComputeLayout(width)
+    local active, used = {}, 0
     for _, c in ipairs(COLS) do
-        if not (c.trp and not trp) then
-            active[#active + 1] = c
-            if not c.flex then used = used + c.w + GAP end
-        end
+        active[#active + 1] = c
+        if not c.flex then used = used + c.w + GAP end
     end
     local flexW = width - used - GAP - 2
     local layout, x = {}, 2
@@ -592,7 +612,7 @@ local function ComputeLayout(width, trp)
     return layout
 end
 
-local function NewRow(child, i, trp)
+local function NewRow(child, i)
     local T = BW.Theme
     local r = CreateFrame("Button", nil, child)
     r:RegisterForClicks("LeftButtonUp", "RightButtonUp")
@@ -616,9 +636,6 @@ local function NewRow(child, i, trp)
         fs:SetWordWrap(false)
         r.cells[c.key] = fs
     end
-    r.rpBtn = T:Button(r, "RP", 26, ROW_H - 4)
-    r.rpBtn:SetPoint("RIGHT", -2, 0)
-    r.rpBtn:SetScript("OnLeave", GameTooltip_Hide)
     return r
 end
 
@@ -649,7 +666,7 @@ local function RowTooltip(row, e)
 end
 
 function RS:BuildPage(page)
-    local T, TRP = BW.Theme, BW.TRP3
+    local T = BW.Theme
     self.page = page
     BW.db.rosterSort = BW.db.rosterSort or { key = "rank", desc = false }
     local sortState = BW.db.rosterSort
@@ -739,7 +756,6 @@ function RS:BuildPage(page)
             return
         end
         RequestRoster()
-        local trp = TRP:Available()
         self.offline:SetChecked(not BW.db.rosterHideOffline)
         local hideOffline = BW.db.rosterHideOffline
 
@@ -750,11 +766,10 @@ function RS:BuildPage(page)
             total = total + 1
             if r.online then online = online + 1 end
             if r.online or not hideOffline then
-                local info = trp and TRP:Info(name) or nil
                 local profs = ProfList(name)
                 local keep = true
                 if q ~= "" then
-                    local hay = { name, r.rankName, ClassName(r), r.zone, r.note, info and info.name, info and info.title }
+                    local hay = { name, r.rankName, ClassName(r), r.zone, r.note }
                     for _, p in ipairs(profs) do hay[#hay + 1] = p.prof end
                     for i2 = 1, #hay do hay[i2] = tostring(hay[i2] or "") end
                     keep = table.concat(hay, " "):lower():find(q, 1, true) ~= nil
@@ -762,7 +777,7 @@ function RS:BuildPage(page)
                 if keep then
                     entries[#entries + 1] = {
                         name = name, r = r, online = r.online, classFile = r.classFile,
-                        info = info, profs = profs, profText = ProfIcons(profs),
+                        profs = profs, profText = ProfIcons(profs),
                     }
                 end
             end
@@ -781,7 +796,7 @@ function RS:BuildPage(page)
         -- layout
         local width = scroll:GetWidth()
         if not width or width < 50 then width = (self:GetWidth() or 730) - 26 end
-        local layout = ComputeLayout(width, trp)
+        local layout = ComputeLayout(width)
         local shown = {}
         for _, l in ipairs(layout) do shown[l.col.key] = l end
         for _, c in ipairs(COLS) do
@@ -806,7 +821,7 @@ function RS:BuildPage(page)
             local e = entries[i]
             local row = self.rows[i]
             if not row then
-                row = NewRow(child, i, trp)
+                row = NewRow(child, i)
                 self.rows[i] = row
             end
             SetClassIcon(row.icon, e.classFile)
@@ -823,18 +838,6 @@ function RS:BuildPage(page)
                 else
                     fs:Hide()
                 end
-            end
-            -- Total RP 3 button, only when you've seen their profile
-            if trp and e.info then
-                row.rpBtn:Show()
-                row.rpBtn:SetScript("OnClick", function() TRP:Open(e.name) end)
-                row.rpBtn:SetScript("OnEnter", function(self)
-                    GameTooltip:SetOwner(self, "ANCHOR_LEFT")
-                    GameTooltip:AddLine("Open " .. BW:Short(e.name) .. "'s Total RP 3 profile")
-                    GameTooltip:Show()
-                end)
-            else
-                row.rpBtn:Hide()
             end
             row:SetScript("OnClick", function(_, button)
                 if button == "RightButton" then Whisper(e.name) else RS:OpenMember(e.name) end

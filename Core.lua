@@ -4,7 +4,7 @@ _G.BorderWatch = BW
 
 -- Kept in the code (not just the .toc) because WoW only re-reads .toc files
 -- on a full game restart, so the .toc version can be stale after a /reload.
-BW.version = "0.9.0"
+BW.version = "0.10.0"
 BW.modules = {}
 BW.roster = {}
 
@@ -586,6 +586,8 @@ SlashCmdList.BORDERWATCH = function(input)
         BW.UI:Build()
         if not BW.UI.frame:IsShown() then BW.UI.frame:Show() end
         BW.UI:ShowPage("settings")
+    elseif cmd == "tour" then
+        BW.Onboarding:Start()
     elseif cmd == "roster" then
         BW.UI:Build()
         if not BW.UI.frame:IsShown() then BW.UI.frame:Show() end
@@ -625,6 +627,7 @@ SlashCmdList.BORDERWATCH = function(input)
         BW:Print("  /bbw post - open Recruitment (posting needs a click on Post)")
         BW:Print("  /bbw bankalt - mark/unmark this character as a guild bank alt")
         BW:Print("  /bbw sync - ask the guild for fresh data")
+        BW:Print("  /bbw tour - replay the welcome tour")
         BW:Print("  /bbw roster - open the guild roster")
         BW:Print("  /bbw rp Name - open a guild member's Total RP 3 profile")
         BW:Print("  /bbw requests - open guild bank requests")

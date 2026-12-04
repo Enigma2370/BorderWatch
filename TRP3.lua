@@ -7,7 +7,8 @@
 --   T:Available()        is Total RP 3 loaded?
 --   T:UnitID(name)       TRP3's id for a guild member, if you've seen their profile
 --   T:Info(name)         a small table of display fields (see below), or nil
---   T:Open(name)         open their profile in TRP3's own window
+--   T:Open(name)         open their profile in TRP3's own window (opens the window first)
+--   T:SetIcon(tex, info) put their TRP3 profile icon on a texture
 --   T:Request(name)      ask them for their profile (they need TRP3 and be online)
 local _, BW = ...
 local T = BW:NewModule("TRP3")
@@ -86,8 +87,18 @@ end
 
 -- Spellings TRP3 might use for this character.
 local function Candidates(name)
-    local out = { name }
-    for _, realm in ipairs(Realms()) do out[#out + 1] = name .. "-" .. realm end
+    local out, seen = {}, {}
+    local function Push(v)
+        if type(v) == "string" and v ~= "" and not seen[v] then seen[v] = true; out[#out + 1] = v end
+    end
+    -- TRP3 builds its ids with its own helper. On a first-and-last-name realm
+    -- like Forever the id is just the full name ("Moist Fleeb"), no realm.
+    local util = rawget(_G, "TRP3_NameUtil")
+    if util and type(util.GetQualifiedNameFromString) == "function" then
+        Push(Call(util.GetQualifiedNameFromString, name))
+    end
+    Push(name)
+    for _, realm in ipairs(Realms()) do Push(name .. "-" .. realm) end
     return out
 end
 
@@ -113,7 +124,7 @@ end
 -- The id to use when asking someone for their profile (they may not be
 -- known yet, so there's nothing to look up).
 function T:GuessID(name)
-    return self:UnitID(name) or Candidates(name)[#Candidates(name)]
+    return self:UnitID(name) or Candidates(name)[1] or name
 end
 
 ---------------------------------------------------------------------------
@@ -154,11 +165,10 @@ function T:Info(name)
     info.race, info.class, info.age = Text(c.RA, 40), Text(c.CL, 40), Text(c.AG, 20)
     info.residence = Text(c.RE, 60)
     if type(c.CH) == "string" and c.CH:match("^%x%x%x%x%x%x$") then info.color = c.CH end
-    if type(c.IC) == "string" and c.IC ~= "" then
-        info.icon = "Interface\\Icons\\" .. c.IC:gsub("[^%w_%-]", "")
-    end
+    if c.IC ~= nil and c.IC ~= "" then info.iconRaw = c.IC end
     info.status = ch.RP == 1 and "IC" or ch.RP == 2 and "OOC" or nil
-    info.xp = ch.XP == 2 and "Experienced roleplayer" or ch.XP == 1 and "Beginner roleplayer" or nil
+    info.xp = ({ [1] = "Newcomer", [2] = "Experienced roleplayer", [3] = "Volunteer roleplay guide",
+        [4] = "Casual roleplayer" })[ch.XP]
     info.currently, info.ooc = Text(ch.CU, 160), Text(ch.CO, 160)
 
     -- the first bit of the About page (template 1 = one text box, 2 = pages, 3 = three parts)
@@ -197,7 +207,20 @@ function T:AddTooltip(tt, name)
         if info.class then bits[#bits + 1] = info.class end
         if #bits > 0 then tt:AddLine(table.concat(bits, "  -  "), 0.7, 0.7, 0.7) end
     end
-    tt:AddLine("Click RP to open their profile", 0.5, 0.8, 1)
+end
+
+-- Show their profile icon (TRP3 stores icons as ids or names; TRP3 knows how to read them).
+function T:SetIcon(tex, info)
+    local util = rawget(_G, "TRP3_IconUtil")
+    if info and info.iconRaw ~= nil and util and type(util.SetTextureToIcon) == "function" then
+        if pcall(util.SetTextureToIcon, tex, info.iconRaw) then return true end
+    end
+    if info and type(info.iconRaw) == "string" and info.iconRaw ~= "" then
+        local name = info.iconRaw:gsub("[^%w_%-]", "")
+        if name ~= "" then tex:SetTexture("Interface\\Icons\\" .. name); return true end
+    end
+    tex:SetTexture("Interface\\Icons\\INV_Misc_Book_09")
+    return false
 end
 
 ---------------------------------------------------------------------------
@@ -208,6 +231,33 @@ function T:CanOpen()
     local api = API()
     return api ~= nil and type(api.register) == "table"
         and (type(api.register.openPageByUnitID) == "function" or type(api.register.openPageByProfileID) == "function")
+        and type(api.navigation) == "table"
+end
+
+-- TRP3's openPageByUnitID only switches the page inside the TRP3 window; it
+-- never opens the window itself (TRP3's own code always calls openMainFrame
+-- first). Its window is also on a lower layer than ours, so lift it above.
+local STRATA = { BACKGROUND = 1, LOW = 2, MEDIUM = 3, HIGH = 4, DIALOG = 5, FULLSCREEN = 6,
+    FULLSCREEN_DIALOG = 7, TOOLTIP = 8 }
+
+local function ShowMainFrame()
+    local api = API()
+    local nav = api and api.navigation
+    if nav and type(nav.openMainFrame) == "function" then
+        if not pcall(nav.openMainFrame) then return false end
+    else
+        local mf = rawget(_G, "TRP3_MainFrame")
+        if not mf then return false end
+        mf:Show()
+    end
+    local mf = rawget(_G, "TRP3_MainFrame")
+    if mf then
+        if mf.GetFrameStrata and (STRATA[mf:GetFrameStrata()] or 3) < STRATA.DIALOG then
+            mf:SetFrameStrata("DIALOG")
+        end
+        if mf.Raise then mf:Raise() end
+    end
+    return true
 end
 
 function T:Open(name)
@@ -223,10 +273,20 @@ function T:Open(name)
     end
     local api = API()
     local reg = api.register
+    -- yourself is always openable; anyone else needs a profile on file
+    local isMe = api.globals and api.globals.player_id == id
+    if not isMe and type(reg.getUnitIDProfileID) == "function" and not Call(reg.getUnitIDProfileID, id) then
+        BW:Print(BW:Short(name) .. " is known to Total RP 3, but there's no profile for them yet.")
+        return false
+    end
+    if not ShowMainFrame() then
+        BW:Print("Couldn't open the Total RP 3 window.")
+        return false
+    end
     if type(reg.openPageByUnitID) == "function" and pcall(reg.openPageByUnitID, id) then return true end
     if type(reg.openPageByProfileID) == "function" then
-        local _, profileID = Call(reg.getUnitIDProfile, id)
-        if profileID and pcall(reg.openPageByProfileID, profileID) then return true end
+        local profileID = Call(reg.getUnitIDProfileID, id)
+        if profileID and pcall(reg.openPageByProfileID, profileID, id) then return true end
     end
     BW:Print("Couldn't open that profile from here. Open Total RP 3's directory and search for " .. BW:Short(name) .. ".")
     return false
@@ -259,16 +319,11 @@ end
 
 function T:Hook()
     if self.hooked or not self:Available() then return end
-    local api = API()
-    local event = (type(api.events) == "table" and api.events.REGISTER_DATA_UPDATED) or "REGISTER_DATA_UPDATED"
-    local ok = false
-    if type(api.Events) == "table" and type(api.Events.registerCallback) == "function" then
-        ok = pcall(api.Events.registerCallback, event, Changed)
+    local api, addon = API(), rawget(_G, "TRP3_Addon")
+    if addon and type(api.RegisterCallback) == "function" then
+        self.hooked = pcall(api.RegisterCallback, addon, "REGISTER_DATA_UPDATED", Changed)
     end
-    if not ok and type(api.events) == "table" and type(api.events.listenToEvent) == "function" then
-        ok = pcall(api.events.listenToEvent, event, Changed)
-    end
-    self.hooked = true
+    -- if that didn't work the page still refreshes when it's opened or you press Refresh
 end
 
 function T:OnLogin()

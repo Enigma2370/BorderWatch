@@ -2,7 +2,7 @@
 ## Title: Border Watch
 ## Notes: Lightweight guild tools: roster, professions, guild bank, recruitment and promotion tracking.
 ## Author: Shaun & friends
-## Version: 0.9.0
+## Version: 0.10.0
 ## OptionalDeps: totalRP3
 ## SavedVariables: BorderWatchDB
 ## IconTexture: Interface\Icons\INV_Misc_Bag_10
@@ -24,3 +24,4 @@ Docs.lua
 TRP3.lua
 UI.lua
 Roster.lua
+Onboarding.lua
