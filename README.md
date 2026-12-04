@@ -16,16 +16,21 @@ A small guild addon for WoW Forever.
 - **Recruitment** (officers only): preset messages shared among officers. Officers can add, edit, delete and post them. Post sends the message straight to the channel from your click, like a macro. Each channel has its own 5-minute cooldown, shared across the guild. Zone channels count per zone, so General in the Barrens and General in Orgrimmar are tracked separately. Pick a channel from the dropdown, then hit Post on a message or Post next message to rotate through them. A reminder pops up on a timer, and when anyone posts, everyone's timer resets.
 
 ## Welcome tour
-The first time you open Border Watch it walks you through every tab, starting with Home. Replay it with `/bbw tour` or the **Take the tour** button on the Settings page.
+The first time you open Border Watch it walks you through every tab, starting with Home. The text adapts to your rank, so officers see the officer tools and everyone else sees only what applies to them. Replay it from the **Take the tour** button on the Options page.
 
 ## Guild window
 Blizzard's guild window gets a **Border Watch** button. Turn on docking and Border Watch opens beside the guild window and closes with it.
 
-## Themes
-There are two looks: **Blizzard** (the standard panels) and **Dark**, a flat style closer to ElvUI and Ellesmere. Switch on the Settings page (gear icon) or with `/bbw theme`, then reload your UI.
-
-## Settings
-Click the gear icon in the title bar, or type `/bbw settings`. Everything lives there: theme, docking, sync, notification size and position, the officer options, and the full slash command list.
+## Options
+Click the **Options** button in the title bar, or type `/bbw options`. Everything lives there:
+- **Appearance**: theme (Blizzard or Dark; reload your UI after switching) and window scale with the -/+ buttons.
+- **Guild window**: open Border Watch beside the guild window (J) and close it with that window.
+- **Sync**: **Sync now** (once every 2 minutes; automatic syncing is not limited), **Ping guild** to see who has Border Watch.
+- **Notifications**: size, unlock to drag them, test, reset position.
+- **Integrations**: Total RP 3 on/off. It is always listed, and locked when Total RP 3 isn't installed.
+- **Guild bank**: mark this character as a bank alt.
+- **Officers**: bank request popup, recruitment reminders, and a backup "ranks 0 to N count as officers" setting.
+- **Help and troubleshooting**: replay the tour, sync status, calendar check, last bank scan, reset profession data.
 
 ## Install
 1. Delete any old `BorderWatch` folder.
@@ -37,23 +42,11 @@ Every guild member needs the addon for syncing to work. The version in the windo
 ## Commands
 | Command | What it does |
 |---|---|
-| `/bbw` | Open the window (it's also in the minimap addon menu) |
-| `/bbw post` | Officers only: open Recruitment (posting needs a click on Post) |
-| `/bbw bankalt` | Turn bank alt on or off for this character |
-| `/bbw tour` | Replay the welcome tour |
-| `/bbw roster` | Open the guild roster |
-| `/bbw rp Name` | Open a guild member's Total RP 3 profile |
-| `/bbw requests` | Open guild bank requests |
-| `/bbw sync` | Ask the guild for fresh data |
-| `/bbw status` | Sync diagnostics: who you are, what you've sent and received, and anything blocking messages |
-| `/bbw ping` | See who in the guild has Border Watch running, and which version |
-| `/bbw cleanup` | Merge duplicate spellings of member names (this also runs automatically) |
-| `/bbw resetprofs` | Wipe saved profession data and re-sync it from the guild |
-| `/bbw vault` | Show what happened on the last guild bank scan |
-| `/bbw dock` | Open Border Watch beside the guild window (J) every time it opens |
-| `/bbw theme` | Switch between the Blizzard and Dark looks |
-| `/bbw event Name` | Officers only: log a guild event. Your group is marked as attending, or online guildies in your zone if you're not grouped |
-| `/bbw officerrank N` | Backup setting: ranks 0 through N count as officers (default 2) |
+| `/bbw` | Open or close the window (it's also in the minimap addon menu) |
+| `/bbw options` | Open the Options page |
+| `/bbw help` | List the commands |
+
+Everything else that used to be a command is now a button or tick in Options.
 
 ## Ranks and requirements
 Everything comes from `Ranks.lua`: which ranks count as officers, what each rank needs, and which class fits which path. Rank names there must match your in-game rank names exactly. When someone's in-game rank changes, their progress restarts for the new rank on its own.
@@ -68,3 +61,11 @@ Data goes over hidden guild addon messages. At login you say hello, and whoever 
 - Bank requests and promotion edits are only accepted from officer ranks. Other data, like profession lists, is trusted from anyone in the guild.
 - If two officers edit the same member at the same moment, the later edit replaces the earlier one.
 - If the game marks the addon as out of date, change `## Interface:` in `BorderWatch.toc` to the number the game expects. Type `/dump select(4, GetBuildInfo())` in-game to see it.
+
+## Version control (for developers)
+The project is a git repository. Every shipped version is a commit plus an annotated tag (`v0.9.0`, `v0.9.1`, ...), and the version number lives in one place, the `VERSION` file, which the tool copies into `Core.lua` and `BorderWatch.toc`.
+
+- `python3 tools/release.py status` shows the current version, the last tag and uncommitted changes.
+- `python3 tools/release.py check` runs the Lua syntax check, the .toc and version consistency checks and the mock-client tests (`tools/harness.lua`).
+- `python3 tools/release.py patch` (or `minor`, or an explicit `X.Y.Z`) cuts a release. Write the new `vX.Y.Z` section at the top of `CHANGELOG.txt` first. The tool bumps the version everywhere, runs every check, commits, tags, and builds `dist/BorderWatch-vX.Y.Z.zip` with every addon file.
+- A version number is never reused. `git log --oneline --decorate` shows the history and `git diff v0.9.1 v0.9.3` shows what changed between releases.

@@ -3,15 +3,63 @@ Guild addon for <Barrens Border Watch> on WoW Forever.
 Newest version first.
 
 ==========================================================================
-v0.10.0
+v0.9.3
+==========================================================================
+- Title bar: the header bar, close button and title now share one height
+  and centre line (26 px Blizzard, 24 px Dark); the title is
+  centred on it, and the Options button sits level with the close button.
+- Options shows the short command list (/bbw, /bbw options, /bbw help);
+  /bbw help prints it in chat.
+- Fixed: if the title bar adjustments are rejected by the client, the window
+  now keeps the default look instead of failing to open, and /bbw prints
+  the error if the window can't be built.
+- Version control: the project is now a git repository with one tag per
+  release, and tools/release.py cuts releases (see VERSION CONTROL in
+  the README). Earlier 0.9.2 builds were re-sent under the same number;
+  from here every shipped zip has its own version.
+
+==========================================================================
+v0.9.2
+==========================================================================
+- Version numbering is back on 0.9.x. The previous build was labelled
+  0.10.0; it is now called 0.9.1 (clients still on the 0.10.0 label won't
+  trigger a "newer version" warning).
+- Tour: the text now adapts to you. Officer buttons and tabs are only
+  mentioned to officers, the Promotions step names your own rank and its
+  paths, and Total RP 3 notes match whether it is installed or switched
+  off. The Home: Events Info step no longer mentions promotions, and all
+  the "an addon can't do this" explanations are gone, also from the Roster
+  Guild window tooltips.
+- Fixed: Profession Cooldowns showed some players twice (a first-name
+  entry plus a first-and-last-name entry). Entries are merged, the scan
+  waits for the roster, and the list de-duplicates what it shows.
+- Promotions: the single "Change" button is now a row of labelled path
+  buttons. Hover one to see which classes it suits and what it leads to.
+  The current choice is highlighted; only officers (and the member
+  themselves) can change it.
+- Sync now has a 2 minute cooldown with a countdown on the button.
+  Automatic syncing is unchanged.
+- Options: the gear icon is now an Options button. Window resizing by
+  dragging is replaced by a -/+ scale control (70% to 150%) that also
+  scales the pop-out windows. New Total RP 3 integration tick (greyed out
+  when Total RP 3 isn't installed), bank alt tick, officer rank setting,
+  and troubleshooting buttons.
+- Slash commands trimmed to /bbw and /bbw options. post, bankalt, sync,
+  cleanup, resetprofs, calendar, cd, requests, status, ping, dock, theme,
+  vault, event, officerrank, roster, tour and rp are gone; the useful ones
+  moved into Options or have buttons in the tabs.
+- Guild window docking now sits beside the guild window's side tabs
+  instead of on top of them.
+
+==========================================================================
+v0.9.1 (was labelled 0.10.0)
 ==========================================================================
 - New: welcome tour. The first time anyone opens Border Watch it walks
   them through every tab, starting with Home (Overview, Guild Rules, Ranks
   Info, Events Info), then Roster, Professions, Guild Bank, Recruitment,
   Promotions (Members, Events, Player notes) and Settings. Each step opens
   the real tab and highlights it. Steps for officer-only tabs are skipped
-  for everyone else. Replay it with /bbw tour or "Take the tour" on the
-  Settings page. Esc or Skip tour ends it.
+  for everyone else. Replay it with "Take the tour" on the Settings page. Esc or Skip tour ends it.
 - Fixed: the Total RP 3 buttons did nothing. Total RP 3's "open profile"
   call only switches pages inside its own window; it never opens the
   window. Border Watch now opens the Total RP 3 window first and lifts it

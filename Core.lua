@@ -4,7 +4,7 @@ _G.BorderWatch = BW
 
 -- Kept in the code (not just the .toc) because WoW only re-reads .toc files
 -- on a full game restart, so the .toc version can be stale after a /reload.
-BW.version = "0.10.0"
+BW.version = "0.9.3"
 BW.modules = {}
 BW.roster = {}
 
@@ -408,7 +408,7 @@ function BW:CleanupNames()
     local g = self:GuildDB()
     local merged = 0
     if not g then return 0 end
-    for _, key in ipairs({ "profs", "bank", "members" }) do
+    for _, key in ipairs({ "profs", "bank", "members", "cds" }) do
         local t = g[key]
         if t then
             local moves = {}
@@ -548,6 +548,7 @@ local function VersionNumber(v)
 end
 
 function BW:OnHello(sender, version)
+    if version == "0.10.0" then version = "0.9.1" end -- 0.9.1 was briefly labelled 0.10.0
     if not warnedVersion and VersionNumber(version) > VersionNumber(self.version) then
         warnedVersion = true
         self:Print("A newer version (" .. tostring(version) .. ") is in use in your guild. Grab it from the repo!")
@@ -561,89 +562,51 @@ end
 SLASH_BORDERWATCH1 = "/bbw"
 SLASH_BORDERWATCH2 = "/borderwatch"
 SlashCmdList.BORDERWATCH = function(input)
-    local cmd, rest = (input or ""):match("^%s*(%S*)%s*(.-)%s*$")
-    cmd = cmd:lower()
+    local cmd = (input or ""):match("^%s*(%S*)"):lower()
     if cmd == "" then
         BW.UI:Toggle()
-    elseif cmd == "post" then
-        BW.Recruit:Post()
-    elseif cmd == "bankalt" then
-        BW.Bank:SetBankAlt(not BW.Bank:IsBankAlt())
-    elseif cmd == "sync" then
-        BW:FullSync()
-        BW:Print("Asked the guild for fresh data.")
-    elseif cmd == "cleanup" then
-        local n = BW:CleanupNames()
-        BW:Fire("PROFS_CHANGED")
-        BW:Print("Merged " .. n .. " duplicate name entries.")
-    elseif cmd == "resetprofs" then
-        local g = BW:GuildDB()
-        if g then wipe(g.profs) end
-        BW:Print("Cleared saved profession data. Re-syncing with the guild...")
-        BW.Professions:ScanSkills()
-        BW:FullSync()
-    elseif cmd == "settings" or cmd == "options" or cmd == "config" then
+    elseif cmd == "options" or cmd == "settings" or cmd == "config" then
         BW.UI:Build()
         if not BW.UI.frame:IsShown() then BW.UI.frame:Show() end
         BW.UI:ShowPage("settings")
-    elseif cmd == "tour" then
-        BW.Onboarding:Start()
-    elseif cmd == "roster" then
-        BW.UI:Build()
-        if not BW.UI.frame:IsShown() then BW.UI.frame:Show() end
-        BW.UI:ShowPage("roster")
-    elseif cmd == "rp" then
-        if rest == "" then
-            BW:Print("Usage: /bbw rp Name - open that guild member's Total RP 3 profile")
-        else
-            BW.TRP3:Open(BW:NormalizeName(rest) or rest)
-        end
-    elseif cmd == "calendar" or cmd == "cal" then
-        BW.Calendar:PrintStatus()
-    elseif cmd == "cd" or cmd == "cooldowns" then
-        BW.UI:Build()
-        BW.UI:OpenCooldowns()
-    elseif cmd == "requests" then
-        BW.UI:OpenRequests()
-    elseif cmd == "status" then
-        BW:PrintStatus()
-    elseif cmd == "ping" then
-        BW:Print("Pinging the guild... anyone with Border Watch should answer within a few seconds.")
-        BW.Comm:Ping()
-    elseif cmd == "dock" then
-        BW.UI:SetDock(not BW.db.dock)
-    elseif cmd == "theme" then
-        if rest == "" then BW.Theme:Cycle() else BW.Theme:Set(rest:lower()) end
-    elseif cmd == "vault" then
-        BW.Bank:PrintVaultLog()
-    elseif cmd == "event" then
-        BW.Promotions:LogEvent(rest ~= "" and rest or "Guild event")
-    elseif cmd == "officerrank" and tonumber(rest) then
-        BW.db.officerRank = tonumber(rest)
-        BW:Print("Ranks 0-" .. rest .. " now count as officers (0 = Guild Master), on top of the rank names in Ranks.lua.")
     else
         BW:Print("Commands:")
-        BW:Print("  /bbw - open the window")
-        BW:Print("  /bbw post - open Recruitment (posting needs a click on Post)")
-        BW:Print("  /bbw bankalt - mark/unmark this character as a guild bank alt")
-        BW:Print("  /bbw sync - ask the guild for fresh data")
-        BW:Print("  /bbw tour - replay the welcome tour")
-        BW:Print("  /bbw roster - open the guild roster")
-        BW:Print("  /bbw rp Name - open a guild member's Total RP 3 profile")
-        BW:Print("  /bbw requests - open guild bank requests")
-        BW:Print("  /bbw cd - profession cooldown tracker")
-        BW:Print("  /bbw calendar - check what Border Watch can see on the guild calendar")
-        BW:Print("  /bbw settings - settings, including the full command list")
-        BW:Print("  /bbw vault - show what happened on the last guild bank scan")
-        BW:Print("  /bbw status - sync diagnostics")
-        BW:Print("  /bbw ping - see who in the guild has Border Watch running")
-        BW:Print("  /bbw cleanup - merge duplicate names (runs automatically too)")
-        BW:Print("  /bbw resetprofs - wipe saved profession data and re-sync it from the guild")
-        BW:Print("  /bbw theme [blizzard|dark] - switch the window style")
-        BW:Print("  /bbw dock - open Border Watch beside the guild window (J)")
-        BW:Print("  /bbw event Name - officers: log a guild event with your group (or your zone) as attendees")
-        BW:Print("  /bbw officerrank N - fallback: ranks 0..N count as officers (default 2)")
+        BW:Print("  /bbw - open or close Border Watch")
+        BW:Print("  /bbw options - open the Options page (sync, scale, guild window, Total RP 3, troubleshooting)")
+        BW:Print("  /bbw help - show this list")
+        BW:Print("Everything else (sync, tour, bank alt, calendar check, status, resets) is in Options.")
     end
+end
+
+-- Wipes saved profession data and asks the guild for it again.
+function BW:ResetProfessions()
+    local g = self:GuildDB()
+    if g then wipe(g.profs) end
+    self:Fire("PROFS_CHANGED")
+    self:Print("Cleared saved profession data. Re-syncing with the guild...")
+    self.Professions:ScanSkills()
+    self:FullSync()
+end
+
+-- The Sync now button works once every 2 minutes. Automatic syncing is
+-- not limited by this.
+local SYNC_COOLDOWN = 120
+function BW:SyncCooldownLeft()
+    if not self.lastManualSync then return 0 end
+    local left = SYNC_COOLDOWN - (GetTime() - self.lastManualSync)
+    return left > 0 and math.ceil(left) or 0
+end
+
+function BW:ManualSync()
+    local left = self:SyncCooldownLeft()
+    if left > 0 then
+        self:Print(string.format("Sync was used recently. Try again in %d:%02d.", left / 60, left % 60))
+        return false
+    end
+    self.lastManualSync = GetTime()
+    self:FullSync()
+    self:Print("Asked the guild for fresh data.")
+    return true
 end
 
 function BW:PrintStatus()

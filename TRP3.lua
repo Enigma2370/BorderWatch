@@ -36,9 +36,19 @@ local function Call(fn, ...)
     return nil
 end
 
-function T:Available()
+-- Total RP 3 is loaded at all (used by the Options page).
+function T:Installed()
     local api = API()
     return api ~= nil and type(api.register) == "table"
+end
+
+-- The integration switch in Options (on by default).
+function T:Enabled()
+    return not (BW.db and BW.db.trp3Disabled)
+end
+
+function T:Available()
+    return self:Installed() and self:Enabled()
 end
 
 ---------------------------------------------------------------------------

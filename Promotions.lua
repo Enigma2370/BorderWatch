@@ -120,6 +120,22 @@ function Pr:Progress(name)
     return out
 end
 
+-- Which classes the class-path table says fit a rank, as readable names.
+local CLASS_NAMES = {
+    WARRIOR = "Warrior", PALADIN = "Paladin", HUNTER = "Hunter", ROGUE = "Rogue", PRIEST = "Priest",
+    SHAMAN = "Shaman", MAGE = "Mage", WARLOCK = "Warlock", DRUID = "Druid",
+}
+function Pr:ClassesFor(rank)
+    local out = {}
+    for class, paths in pairs(BW.RankConfig.classPaths or {}) do
+        for part in tostring(paths):gmatch("[^/]+") do
+            if part:gsub("^%s+", ""):gsub("%s+$", "") == rank then out[#out + 1] = CLASS_NAMES[class] or class end
+        end
+    end
+    table.sort(out)
+    return out
+end
+
 function Pr:SuggestedPath(name)
     local r = BW.roster[name]
     return r and r.classFile and BW.RankConfig.classPaths[r.classFile]

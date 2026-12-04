@@ -100,25 +100,48 @@ function T:Window(name, w, h, titleText)
             bar:SetColorTexture(0.11, 0.11, 0.13, 1)
             bar:SetPoint("TOPLEFT", 1, -1)
             bar:SetPoint("TOPRIGHT", -1, -1)
-            bar:SetHeight(22)
+            bar:SetHeight(24)
             local line = f:CreateTexture(nil, "ARTWORK")
             line:SetColorTexture(T.accent[1], T.accent[2], T.accent[3], 0.8)
             line:SetPoint("TOPLEFT", bar, "BOTTOMLEFT")
             line:SetPoint("TOPRIGHT", bar, "BOTTOMRIGHT")
             line:SetHeight(1)
-            local close = self:Button(f, "x", 20, 18)
-            close:SetPoint("TOPRIGHT", -3, -3)
+            local close = self:Button(f, "x", 24, 24)
+            close:SetPoint("TOPRIGHT", -1, -1)
             close:SetScript("OnClick", function() f:Hide() end)
+            f.closeBtn = close
         else
             local close = CreateFrame("Button", nil, f, "UIPanelCloseButton")
             close:SetPoint("TOPRIGHT", -2, -2)
+            f.closeBtn = close
         end
     end
-    f:SetSize(w, h)
+    -- Header geometry: the bar, the close button and the title text all share
+    -- one height and one vertical centre.
+    local dark = self:IsDark()
+    local H, top = dark and 24 or 26, dark and 1 or 3
+    f.headerHeight, f.headerTop = H, top
+    -- cosmetic only: if anything here misbehaves, keep the default look
+    pcall(function()
+        local closeBtn = f.CloseButton
+        if type(closeBtn) == "table" and not dark then
+            f.closeBtn = closeBtn
+            closeBtn:SetSize(H, H)
+            closeBtn:ClearAllPoints()
+            closeBtn:SetPoint("TOPRIGHT", f, "TOPRIGHT", -top, -top)
+        end
+        local bg = f.TitleBg
+        if type(bg) == "table" and not dark then
+            bg:ClearAllPoints()
+            bg:SetPoint("TOPLEFT", f, "TOPLEFT", top, -top)
+            bg:SetPoint("TOPRIGHT", f, "TOPRIGHT", -top, -top)
+            bg:SetHeight(H)
+        end
+    end)
     local title = f:CreateFontString(nil, "OVERLAY", self:IsDark() and "GameFontNormal" or "GameFontHighlight")
     -- Left-aligned in both themes: the Sync/Dock/Theme controls sit on the
     -- right of the title bar and used to cover a centered title.
-    title:SetPoint("TOPLEFT", 10, -5)
+    title:SetPoint("LEFT", f, "TOPLEFT", 10, -(top + H / 2))
     title:SetDrawLayer("OVERLAY", 7)
     if self:IsDark() then
         title:SetTextColor(T.accent[1], T.accent[2], T.accent[3])

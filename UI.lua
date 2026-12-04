@@ -534,6 +534,7 @@ local function OpenRequest(itemID)
         f:SetScript("OnDragStart", f.StartMoving)
         f:SetScript("OnDragStop", f.StopMovingOrSizing)
         tinsert(UISpecialFrames, "BorderWatchRequestFrame")
+        UI:Scaled(f)
 
         local title = Label(f, "Request from the guild bank", "GameFontNormalLarge")
         title:SetPoint("TOPLEFT", 16, -14)
@@ -949,6 +950,7 @@ OpenRequestsWindow = function()
         f:SetScript("OnDragStart", f.StartMoving)
         f:SetScript("OnDragStop", f.StopMovingOrSizing)
         tinsert(UISpecialFrames, "BorderWatchRequestsFrame")
+        UI:Scaled(f)
         f.title = Label(f, "", "GameFontNormalLarge")
         f.title:SetPoint("TOPLEFT", 16, -14)
         local close = BW.Theme:Button(f, "Close", 70, 22)
@@ -1037,6 +1039,7 @@ local function OpenEditor(msg)
         f:SetScript("OnDragStart", f.StartMoving)
         f:SetScript("OnDragStop", f.StopMovingOrSizing)
         tinsert(UISpecialFrames, "BorderWatchRecruitEditor")
+        UI:Scaled(f)
         f.title = Label(f, "", "GameFontNormalLarge")
         f.title:SetPoint("TOPLEFT", 16, -14)
         local hint = Label(f, "{guild} becomes your guild name. Max 255 characters.", "GameFontDisableSmall")
@@ -1249,6 +1252,7 @@ local function OpenNotes(member)
         f:SetScript("OnDragStart", f.StartMoving)
         f:SetScript("OnDragStop", f.StopMovingOrSizing)
         tinsert(UISpecialFrames, "BorderWatchNotesFrame")
+        UI:Scaled(f)
         f.title = Label(f, "", "GameFontNormalLarge")
         f.title:SetPoint("TOPLEFT", 16, -14)
         local private = Label(f, "Private: only officers receive or can see these.", "GameFontDisableSmall")
@@ -1385,11 +1389,19 @@ local function BuildMembersView(page, view)
     d.rank:SetPoint("TOPLEFT", d.name, "BOTTOMLEFT", 0, -4)
     d.goal = Label(d, "", "GameFontHighlightSmall")
     d.goal:SetPoint("TOPLEFT", d.rank, "BOTTOMLEFT", 0, -6)
-    d.goalBtn = BW.Theme:Button(d, "Change", 70, 20)
-    d.goalBtn:SetPoint("TOPRIGHT", -10, -40)
+    -- the path picker: one button per rank you can go for next
+    d.goalRow = CreateFrame("Frame", nil, d)
+    d.goalRow:SetPoint("TOPLEFT", d.goal, "BOTTOMLEFT", 0, -6)
+    d.goalRow:SetPoint("RIGHT", d, "RIGHT", -10, 0)
+    d.goalRow:SetHeight(46)
+    d.goalBtns = {}
+    d.goalHelp = Label(d.goalRow, "", "GameFontDisableSmall")
+    d.goalHelp:SetPoint("TOPLEFT", 0, -26)
+    d.goalHelp:SetPoint("RIGHT", d.goalRow, "RIGHT", 0, 0)
+    d.goalHelp:SetWordWrap(false)
 
     d.sinceLabel = Label(d, "Rank since:", "GameFontHighlightSmall")
-    d.sinceLabel:SetPoint("TOPLEFT", d.goal, "BOTTOMLEFT", 0, -10)
+    d.sinceLabel:SetPoint("TOPLEFT", d.goalRow, "BOTTOMLEFT", 0, -6)
     d.since = CreateFrame("EditBox", nil, d, "InputBoxTemplate")
     d.since:SetSize(90, 18)
     d.since:SetAutoFocus(false)
@@ -1490,7 +1502,8 @@ local function BuildMembersView(page, view)
         for _, w in ipairs(officerOnly) do w:SetShown(show and officer) end
         for _, cb in ipairs(d.reqs) do cb:Hide(); cb.plus:Hide(); cb.minus:Hide() end
         for _, cb in ipairs(d.events) do cb:Hide() end
-        d.goalBtn:Hide()
+        for _, b in ipairs(d.goalBtns) do b:Hide() end
+        d.goalRow:Hide()
         d.since:SetShown(show and officer)
         d.sinceText:SetShown(show and not officer)
         d.joined:SetShown(show and officer)
@@ -1509,15 +1522,50 @@ local function BuildMembersView(page, view)
 
         local options = p.cfg and p.cfg.next or {}
         local goalText = rec.target or (#options == 1 and options[1]) or nil
-        local suggestion = (p.rank == "Grunt" and not rec.target) and Pr:SuggestedPath(selected)
-        d.goal:SetText("Going for: |cff4fc3f7" .. (goalText or "not chosen") .. "|r" ..
-            (suggestion and ("  |cff888888(class fits " .. suggestion .. ")|r") or ""))
-        d.goalBtn:SetShown(#options > 1 and (officer or selected == me))
-        d.goalBtn:SetScript("OnClick", function()
-            local idx = 0
-            for i, o in ipairs(options) do if o == rec.target then idx = i end end
-            Pr:SetTarget(selected, options[idx % #options + 1])
-        end)
+        local canPick = #options > 1 and (officer or selected == me)
+        local fits = (p.rank == "Grunt" or #options > 1) and Pr:SuggestedPath(selected) or nil
+        if #options > 1 then
+            d.goal:SetText("Promotion path: " .. (goalText and ("|cff4fc3f7" .. goalText .. "|r")
+                or "|cffff9933not chosen yet|r") ..
+                (fits and ("   |cff888888this class fits " .. fits .. "|r") or ""))
+            d.goalRow:Show()
+            for i, option in ipairs(options) do
+                local b = d.goalBtns[i]
+                if not b then
+                    b = BW.Theme:Button(d.goalRow, "", 100, 22)
+                    b:SetPoint("TOPLEFT", (i - 1) * 104, 0)
+                    d.goalBtns[i] = b
+                end
+                b:SetText(option)
+                BW.Theme:SetSelected(b, option == goalText)
+                b:SetEnabled(canPick and true or false)
+                b:SetScript("OnClick", function() Pr:SetTarget(selected, option) end)
+                b:SetScript("OnEnter", function(self)
+                    GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
+                    GameTooltip:AddLine(option)
+                    local classes = Pr:ClassesFor(option)
+                    if #classes > 0 then
+                        GameTooltip:AddLine("Fits: " .. table.concat(classes, ", "), 0.8, 0.8, 0.8, true)
+                    end
+                    local after = BW.RankConfig.ladder[option] and BW.RankConfig.ladder[option].next
+                    if after and #after > 0 then
+                        GameTooltip:AddLine("Leads on to: " .. table.concat(after, ", "), 0.8, 0.8, 0.8, true)
+                    end
+                    if canPick then
+                        GameTooltip:AddLine(option == goalText and "Your current path" or "Click to choose this path", 0.5, 0.8, 1)
+                    end
+                    GameTooltip:Show()
+                end)
+                b:SetScript("OnLeave", GameTooltip_Hide)
+                b:Show()
+            end
+            d.goalHelp:SetText(canPick
+                and (goalText and "Changed your mind? Click another path. Hover one to see which classes fit."
+                    or "Choose the path that suits how you play. Hover one to see which classes fit.")
+                or "")
+        else
+            d.goal:SetText("Next rank: |cff4fc3f7" .. (goalText or "none") .. "|r")
+        end
 
         local sinceStr = date("%Y-%m-%d", rec.since or time())
         if not d.since:HasFocus() then d.since:SetText(sinceStr) end
@@ -2195,26 +2243,14 @@ end
 ---------------------------------------------------------------------------
 -- Settings page (opened with the gear icon in the title bar)
 ---------------------------------------------------------------------------
-local COMMANDS = {
-    { "/bbw", "Open or close the Border Watch window" },
-    { "/bbw sync", "Ask the guild for fresh data" },
-    { "/bbw tour", "Replay the welcome tour" },
-    { "/bbw roster", "Open the guild roster" },
-    { "/bbw rp Name", "Open a guild member's Total RP 3 profile" },
-    { "/bbw requests", "Open guild bank requests" },
-    { "/bbw post", "Open Recruitment to post (posting itself needs a click)" },
-    { "/bbw event Name", "Log a guild event with your group or zone (officers)" },
-    { "/bbw dock", "Open beside the guild window (J)" },
-    { "/bbw theme", "Switch theme: /bbw theme blizzard or dark" },
-    { "/bbw ping", "See who's running Border Watch, and which version" },
-    { "/bbw status", "Sync diagnostics" },
-    { "/bbw cd", "Open the profession cooldown tracker" },
-    { "/bbw calendar", "Check what Border Watch can see on the guild calendar" },
-    { "/bbw vault", "What happened on the last guild bank scan" },
-    { "/bbw bankalt", "Mark or unmark this character as a bank alt" },
-    { "/bbw cleanup", "Merge duplicate member names" },
-    { "/bbw resetprofs", "Wipe profession data and re-sync it" },
-    { "/bbw officerrank N", "Backup: ranks 0..N count as officers" },
+StaticPopupDialogs["BORDERWATCH_RESETPROFS"] = {
+    text = "Wipe the saved profession data and re-sync it from the guild?",
+    button1 = "Reset",
+    button2 = "Cancel",
+    OnAccept = function() BW:ResetProfessions() end,
+    timeout = 0,
+    whileDead = true,
+    hideOnEscape = true,
 }
 
 local function Section(parent, text, x, y)
@@ -2224,7 +2260,7 @@ local function Section(parent, text, x, y)
     line:SetColorTexture(1, 1, 1, 0.12)
     line:SetHeight(1)
     line:SetPoint("TOPLEFT", l, "BOTTOMLEFT", 0, -3)
-    line:SetWidth(340)
+    line:SetWidth(350)
     return l
 end
 
@@ -2239,12 +2275,29 @@ local function Tick(parent, text, x, y, get, set)
     return cb
 end
 
+-- "-  100%  +" like the notification size control
+local function Stepper(parent, label, x, y, onStep)
+    local l = Label(parent, label, "GameFontHighlightSmall")
+    l:SetPoint("TOPLEFT", x, y)
+    local minus = BW.Theme:Button(parent, "-", 24, 20)
+    minus:SetPoint("LEFT", l, "RIGHT", 10, 0)
+    local value = Label(parent, "", "GameFontHighlight")
+    value:SetPoint("LEFT", minus, "RIGHT", 8, 0)
+    value:SetWidth(44)
+    value:SetJustifyH("CENTER")
+    local plus = BW.Theme:Button(parent, "+", 24, 20)
+    plus:SetPoint("LEFT", value, "RIGHT", 8, 0)
+    minus:SetScript("OnClick", function() onStep(-0.1) end)
+    plus:SetScript("OnClick", function() onStep(0.1) end)
+    return value
+end
+
 local function BuildSettings(page)
     local T = BW.Theme
     local L, R2 = 4, 392 -- column x positions
     local ticks = {}
 
-    -- Appearance
+    ---------------- left column
     Section(page, "Appearance", L, -4)
     local themeLabel = Label(page, "Theme:", "GameFontHighlightSmall")
     themeLabel:SetPoint("TOPLEFT", L, -32)
@@ -2252,72 +2305,61 @@ local function BuildSettings(page)
         if name ~= T:Name() then T:Set(name) end
     end, function() return T.list end, function(name) return T.labels[name] or name end)
     page.theme:SetPoint("LEFT", themeLabel, "RIGHT", 10, 0)
+    page.scaleValue = Stepper(page, "Window scale:", L, -64, function(d) UI:SetScale(UI:Scale() + d) end)
 
-    -- Guild window
-    Section(page, "Guild window", L, -66)
-    ticks[#ticks + 1] = Tick(page, "Open beside the guild window (J) and close with it", L, -88,
+    Section(page, "Guild window", L, -98)
+    ticks[#ticks + 1] = Tick(page, "Open beside the guild window (J) and close with it", L, -120,
         function() return BW.db.dock end, function(v) UI:SetDock(v) end)
 
-    -- Sync
-    Section(page, "Sync", L, -124)
-    local sync = T:Button(page, "Sync now", 100, 22)
-    sync:SetPoint("TOPLEFT", L, -146)
-    sync:SetScript("OnClick", function()
-        BW:FullSync()
-        BW:Print("Asked the guild for fresh data.")
-    end)
+    Section(page, "Sync", L, -156)
+    page.syncBtn = T:Button(page, "Sync now", 130, 22)
+    page.syncBtn:SetPoint("TOPLEFT", L, -178)
+    page.syncBtn:SetScript("OnClick", function() BW:ManualSync(); page:Refresh() end)
     local ping = T:Button(page, "Ping guild", 100, 22)
-    ping:SetPoint("LEFT", sync, "RIGHT", 6, 0)
+    ping:SetPoint("LEFT", page.syncBtn, "RIGHT", 6, 0)
     ping:SetScript("OnClick", function()
         BW:Print("Pinging the guild... answers show in chat.")
         BW.Comm:Ping()
     end)
     page.syncInfo = Label(page, "", "GameFontDisableSmall")
-    page.syncInfo:SetPoint("TOPLEFT", sync, "BOTTOMLEFT", 2, -6)
+    page.syncInfo:SetPoint("TOPLEFT", page.syncBtn, "BOTTOMLEFT", 2, -6)
     page.syncInfo:SetWidth(350)
 
-    -- Notifications
-    Section(page, "Notifications", L, -212)
-    local sizeLabel = Label(page, "Size:", "GameFontHighlightSmall")
-    sizeLabel:SetPoint("TOPLEFT", L, -240)
-    local minus = T:Button(page, "-", 24, 20)
-    minus:SetPoint("LEFT", sizeLabel, "RIGHT", 10, 0)
-    page.sizeValue = Label(page, "", "GameFontHighlight")
-    page.sizeValue:SetPoint("LEFT", minus, "RIGHT", 8, 0)
-    page.sizeValue:SetWidth(44)
-    page.sizeValue:SetJustifyH("CENTER")
-    local plus = T:Button(page, "+", 24, 20)
-    plus:SetPoint("LEFT", page.sizeValue, "RIGHT", 8, 0)
-    local function Bump(d)
+    Section(page, "Notifications", L, -254)
+    page.sizeValue = Stepper(page, "Size:", L, -282, function(d)
         BW.Notify:SetScale(BW.Notify:Settings().scale + d)
         page:Refresh()
-    end
-    minus:SetScript("OnClick", function() Bump(-0.1) end)
-    plus:SetScript("OnClick", function() Bump(0.1) end)
-    ticks[#ticks + 1] = Tick(page, "Unlock: show the anchor so you can drag notifications into place", L, -266,
+    end)
+    ticks[#ticks + 1] = Tick(page, "Unlock: show the anchor so you can drag notifications into place", L, -308,
         function() return BW.Notify:Settings().unlocked end, function(v) BW.Notify:SetUnlocked(v) end)
     local test = T:Button(page, "Test notification", 130, 22)
-    test:SetPoint("TOPLEFT", L, -296)
+    test:SetPoint("TOPLEFT", L, -338)
     test:SetScript("OnClick", function() BW.Notify:Test() end)
     local reset = T:Button(page, "Reset position", 120, 22)
     reset:SetPoint("LEFT", test, "RIGHT", 6, 0)
     reset:SetScript("OnClick", function() BW.Notify:ResetPosition() end)
 
-    -- Getting started
-    Section(page, "Getting started", L, -340)
-    local tour = T:Button(page, "Take the tour", 130, 22)
-    tour:SetPoint("TOPLEFT", L, -362)
-    tour:SetScript("OnClick", function() BW.Onboarding:Start() end)
-    local tourHint = Label(page, "A quick walk through every tab.", "GameFontDisableSmall")
-    tourHint:SetPoint("LEFT", tour, "RIGHT", 10, 0)
+    ---------------- right column
+    Section(page, "Integrations", R2, -4)
+    page.trpTick = Tick(page, "Total RP 3 integration", R2, -26,
+        function() return BW.TRP3:Installed() and BW.TRP3:Enabled() end,
+        function(v) BW.db.trp3Disabled = (not v) or nil; BW.TRP3:Invalidate(); BW:Fire("TRP3_CHANGED") end)
+    ticks[#ticks + 1] = page.trpTick
+    page.trpInfo = Label(page, "", "GameFontDisableSmall")
+    page.trpInfo:SetPoint("TOPLEFT", R2 + 22, -52)
+    page.trpInfo:SetWidth(326)
+    page.trpInfo:SetWordWrap(true)
 
-    -- Officers (right column)
-    page.officerHead = Section(page, "Officers", R2, -4)
+    Section(page, "Guild bank", R2, -92)
+    ticks[#ticks + 1] = Tick(page, "This character is a guild bank alt", R2, -114,
+        function() return BW.Bank:IsBankAlt() end, function(v) BW.Bank:SetBankAlt(v) end)
+
+    page.officerHead = Section(page, "Officers", R2, -150)
     page.officerTicks = {}
-    page.officerTicks[1] = Tick(page, "Open bank requests automatically at the bank", R2, -26,
+    page.officerTicks[1] = Tick(page, "Open bank requests automatically at the bank", R2, -172,
         function() return BW.db.autoRequests ~= false end, function(v) BW.db.autoRequests = v end)
     local rs = BW.db.recruit
-    page.officerTicks[2] = Tick(page, "Recruitment reminders every", R2, -52,
+    page.officerTicks[2] = Tick(page, "Recruitment reminders every", R2, -198,
         function() return rs.remind end, function(v) rs.remind = v end)
     page.interval = CreateFrame("EditBox", nil, page, "InputBoxTemplate")
     page.interval:SetSize(34, 18)
@@ -2331,36 +2373,92 @@ local function BuildSettings(page)
     page.interval:SetScript("OnEscapePressed", page.interval.ClearFocus)
     page.intervalMin = Label(page, "min", "GameFontHighlightSmall")
     page.intervalMin:SetPoint("LEFT", page.interval, "RIGHT", 6, 0)
+    -- backup for guilds whose rank names don't match Ranks.lua
+    page.rankLabel = Label(page, "Also count ranks 0 to", "GameFontHighlightSmall")
+    page.rankLabel:SetPoint("TOPLEFT", R2 + 2, -230)
+    page.rankBox = CreateFrame("EditBox", nil, page, "InputBoxTemplate")
+    page.rankBox:SetSize(26, 18)
+    page.rankBox:SetAutoFocus(false)
+    page.rankBox:SetNumeric(true)
+    page.rankBox:SetMaxLetters(2)
+    page.rankBox:SetPoint("LEFT", page.rankLabel, "RIGHT", 10, 0)
+    page.rankBox:SetScript("OnTextChanged", function(self, userInput)
+        if userInput and self:GetText() ~= "" then BW.db.officerRank = math.min(9, tonumber(self:GetText()) or 2) end
+    end)
+    page.rankBox:SetScript("OnEnterPressed", page.rankBox.ClearFocus)
+    page.rankBox:SetScript("OnEscapePressed", page.rankBox.ClearFocus)
+    page.rankTail = Label(page, "as officers (0 = Guild Master)", "GameFontHighlightSmall")
+    page.rankTail:SetPoint("LEFT", page.rankBox, "RIGHT", 6, 0)
     for _, cb in ipairs(page.officerTicks) do ticks[#ticks + 1] = cb end
-    page.notOfficer = Label(page, "|cff888888Officer settings show here for officers.|r", "GameFontHighlightSmall")
-    page.notOfficer:SetPoint("TOPLEFT", R2, -30)
+    page.notOfficer = Label(page, "|cff888888Officer options show here for officers.|r", "GameFontHighlightSmall")
+    page.notOfficer:SetPoint("TOPLEFT", R2, -176)
 
-    -- Slash commands (right column)
-    Section(page, "Slash commands", R2, -92)
-    local list = MakeList(page, 18)
-    list.scroll:SetPoint("TOPLEFT", R2 - 4, -112)
-    list.scroll:SetPoint("BOTTOMRIGHT", -26, 0)
-    local rows = {}
-    for _, c in ipairs(COMMANDS) do
-        rows[#rows + 1] = { text = "|cffffd100" .. c[1] .. "|r  |cffbbbbbb" .. c[2] .. "|r" }
+    Section(page, "Help", R2, -262)
+    local tour = T:Button(page, "Take the tour", 130, 22)
+    tour:SetPoint("TOPLEFT", R2, -284)
+    tour:SetScript("OnClick", function() BW.Onboarding:Start() end)
+    local cmds = Label(page, "|cffffd100/bbw|r  open or close Border Watch\n|cffffd100/bbw options|r  open this page\n|cffffd100/bbw help|r  list all commands", "GameFontHighlightSmall")
+    cmds:SetPoint("TOPLEFT", tour, "BOTTOMLEFT", 2, -6)
+    cmds:SetJustifyH("LEFT")
+    cmds:SetSpacing(2)
+
+    Section(page, "Troubleshooting", R2, -366)
+    local function Small(text, w, onClick, anchor, dx, y)
+        local b = T:Button(page, text, w, 22)
+        if anchor then b:SetPoint("LEFT", anchor, "RIGHT", dx or 6, 0) else b:SetPoint("TOPLEFT", R2, y) end
+        b:SetScript("OnClick", onClick)
+        return b
     end
-    list:SetData(rows)
+    local status = Small("Sync status", 110, function() BW:PrintStatus() end, nil, nil, -390)
+    local cal = Small("Check calendar", 116, function() BW.Calendar:PrintStatus() end, status)
+    Small("Last bank scan", 110, function() BW.Bank:PrintVaultLog() end, cal)
+    Small("Reset profession data", 170, function() StaticPopup_Show("BORDERWATCH_RESETPROFS") end, nil, nil, -420)
 
     function page:Refresh()
         for _, cb in ipairs(ticks) do cb:SetChecked(cb.get() and true or false) end
         if self.theme.Refresh then self.theme:Refresh() end
+        self.scaleValue:SetText(math.floor(UI:Scale() * 100 + 0.5) .. "%")
         self.sizeValue:SetText(math.floor(BW.Notify:Settings().scale * 100 + 0.5) .. "%")
+
+        -- Total RP 3: always listed; locked when it isn't installed
+        local installed = BW.TRP3:Installed()
+        self.trpTick:SetEnabled(installed)
+        self.trpTick.label:SetFontObject(installed and GameFontHighlightSmall or GameFontDisableSmall)
+        self.trpInfo:SetText(installed
+            and (BW.TRP3:Enabled() and "Total RP 3 detected. The Roster pop-out shows a TRP Profile button."
+                or "Total RP 3 detected, integration is off.")
+            or "Total RP 3 not detected. Install it to unlock this option.")
+
         local officer = BW:IsOfficer()
         for _, cb in ipairs(self.officerTicks) do cb:SetShown(officer); cb.label:SetShown(officer) end
-        self.interval:SetShown(officer)
-        self.intervalMin:SetShown(officer)
+        for _, w in ipairs({ self.interval, self.intervalMin, self.rankLabel, self.rankBox, self.rankTail }) do w:SetShown(officer) end
         self.notOfficer:SetShown(not officer)
         if not self.interval:HasFocus() then self.interval:SetText(tostring(rs.interval or 20)) end
+        if not self.rankBox:HasFocus() then self.rankBox:SetText(tostring(BW.db.officerRank or 2)) end
+
         local st = BW.Comm.stats
         local ok, why = BW.Comm.CanSend()
         self.syncInfo:SetText(string.format("Sent %d, received %d. %s", st.sent, st.received,
             ok and "Sync is working." or ("Sync paused: " .. tostring(why))))
+        self:UpdateSyncButton()
     end
+
+    -- Sync now can be used every 2 minutes; the countdown shows on the button.
+    function page:UpdateSyncButton()
+        local left = BW:SyncCooldownLeft()
+        if left > 0 then
+            self.syncBtn:SetText(string.format("Sync in %d:%02d", left / 60, left % 60))
+            self.syncBtn:SetEnabled(false)
+        else
+            self.syncBtn:SetText("Sync now")
+            self.syncBtn:SetEnabled(true)
+        end
+    end
+    local tick = 0
+    page:SetScript("OnUpdate", function(self, dt)
+        tick = tick + dt
+        if tick >= 1 then tick = 0; if self:IsVisible() then self:UpdateSyncButton() end end
+    end)
 end
 
 ---------------------------------------------------------------------------
@@ -2375,56 +2473,44 @@ local TABS = {
     { key = "promos",   label = "Promotions",  build = BuildPromotions },
 }
 
+-- Window scale: 70% to 150% in steps of 10%. Pop-out windows follow it.
+UI.MIN_SCALE, UI.MAX_SCALE = 0.7, 1.5
+function UI.ClampScale(v)
+    v = tonumber(v) or 1
+    return math.max(UI.MIN_SCALE, math.min(UI.MAX_SCALE, math.floor(v * 10 + 0.5) / 10))
+end
+
+local scaled = {}
+function UI:Scale()
+    return UI.ClampScale(BW.db and BW.db.ui and BW.db.ui.scale)
+end
+
+-- Register a pop-out so it follows the window scale.
+function UI:Scaled(frame)
+    scaled[#scaled + 1] = frame
+    frame:SetScale(self:Scale())
+    return frame
+end
+
+function UI:SetScale(v)
+    BW.db.ui = BW.db.ui or {}
+    v = UI.ClampScale(v)
+    BW.db.ui.scale = v
+    if self.frame then self.frame:SetScale(v) end
+    for _, f in ipairs(scaled) do f:SetScale(v) end
+    if self.docked and self.frame and self.frame:IsShown() then self:Dock() end
+    BW:Fire("SETTINGS_CHANGED")
+end
+
 function UI:Build()
     if self.frame then return end
     local T = BW.Theme
     BW.db.ui = BW.db.ui or {}
     local saved = BW.db.ui
-    local f = T:Window("BorderWatchFrame", saved.w or 780, saved.h or 560, "Border Watch  |cff888888v" .. BW.version .. "|r")
-
-    -- Resizable from the bottom-right corner. The minimum keeps every tab's
-    -- layout intact; the maximum is just "don't get silly".
-    local MIN_W, MIN_H, MAX_W, MAX_H = 760, 520, 1600, 1200
-    f:SetResizable(true)
-    if f.SetResizeBounds then
-        f:SetResizeBounds(MIN_W, MIN_H, MAX_W, MAX_H)
-    elseif f.SetMinResize then
-        f:SetMinResize(MIN_W, MIN_H)
-        f:SetMaxResize(MAX_W, MAX_H)
-    end
-    local grip = CreateFrame("Button", nil, f)
-    grip:SetSize(16, 16)
-    grip:SetPoint("BOTTOMRIGHT", -3, 3)
-    grip:SetFrameLevel((f:GetFrameLevel() or 1) + 20)
-    grip:SetNormalTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Up")
-    grip:SetHighlightTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Highlight")
-    grip:SetPushedTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Down")
-    grip:SetScript("OnMouseDown", function(_, button)
-        if button == "LeftButton" then f:StartSizing("BOTTOMRIGHT") end
-    end)
-    grip:SetScript("OnMouseUp", function()
-        f:StopMovingOrSizing()
-        -- clamp in case the client doesn't enforce bounds
-        local w = math.max(MIN_W, math.min(MAX_W, f:GetWidth()))
-        local h = math.max(MIN_H, math.min(MAX_H, f:GetHeight()))
-        f:SetSize(w, h)
-        saved.w, saved.h = w, h
-    end)
-    grip:SetScript("OnEnter", function(self)
-        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-        GameTooltip:AddLine("Drag to resize")
-        GameTooltip:AddLine("Right-click to reset the size", 0.7, 0.7, 0.7)
-        GameTooltip:Show()
-    end)
-    grip:SetScript("OnLeave", GameTooltip_Hide)
-    grip:RegisterForClicks("RightButtonUp")
-    grip:SetScript("OnClick", function()
-        f:SetSize(780, 560)
-        saved.w, saved.h = nil, nil
-    end)
-    f:HookScript("OnSizeChanged", function()
-        if UI.frame then UI:LayoutTabs() end
-    end)
+    -- Fixed size; the Options page has Window scale - / + buttons to make it bigger or smaller.
+    local f = T:Window("BorderWatchFrame", 780, 560, "Border Watch  |cff888888v" .. BW.version .. "|r")
+    saved.w, saved.h = nil, nil -- sizes saved by older versions (drag-resize is gone)
+    f:SetScale(UI.ClampScale(saved.scale))
     f:SetPoint("CENTER")
     f:SetFrameStrata("HIGH")
     f:SetClampedToScreen(true)
@@ -2436,25 +2522,21 @@ function UI:Build()
     f:Hide()
     tinsert(UISpecialFrames, "BorderWatchFrame")
 
-    -- gear: opens Settings (and back again)
-    local gear = CreateFrame("Button", nil, f)
-    gear:SetSize(18, 18)
-    gear:SetPoint("TOPRIGHT", T:IsDark() and -28 or -32, -3)
-    gear:SetNormalTexture("Interface\\Icons\\INV_Misc_Gear_01")
-    gear:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
-    gear:SetScript("OnClick", function()
+    -- Options button: opens the Options page (and back again)
+    local options = T:Button(f, "Options", 70, (f.headerHeight or 24) - 6)
+    local closeBtn = rawget(f, "closeBtn")
+    if type(closeBtn) == "table" then
+        options:SetPoint("RIGHT", closeBtn, "LEFT", -4, 0) -- level with the close button
+    else
+        options:SetPoint("TOPRIGHT", f, "TOPRIGHT", -34, -4)
+    end
+    options:SetScript("OnClick", function()
         if UI.current == "settings" then UI:ShowPage(UI.prevPage or "home") else UI:ShowPage("settings") end
     end)
-    gear:SetScript("OnEnter", function(self)
-        GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
-        GameTooltip:AddLine("Settings")
-        GameTooltip:Show()
-    end)
-    gear:SetScript("OnLeave", GameTooltip_Hide)
-    f.gear = gear
     f:HookScript("OnDragStart", function() UI.docked = false end)
 
-    f.tabs = {}
+    options:Show()
+    f.tabs = { settings = options } -- (so the Options button lights up while its page is open)
     for i, tab in ipairs(TABS) do
         local btn = T:Button(f, tab.label, 146, 24)
         btn:SetPoint("TOPLEFT", 12 + (i - 1) * 151, -32)
@@ -2554,6 +2636,7 @@ function UI:OpenCooldowns()
         f:SetScript("OnDragStart", f.StartMoving)
         f:SetScript("OnDragStop", f.StopMovingOrSizing)
         tinsert(UISpecialFrames, "BorderWatchCooldownsFrame")
+        UI:Scaled(f)
         local title = Label(f, "Profession cooldowns", "GameFontNormalLarge")
         title:SetPoint("TOPLEFT", 16, -14)
         local hint = Label(f, "Each member's own client reports these. Click a name to whisper.", "GameFontDisableSmall")
@@ -2612,7 +2695,11 @@ function UI:OpenRequests()
 end
 
 function UI:Toggle()
-    self:Build()
+    local ok, err = pcall(self.Build, self)
+    if not ok then
+        BW:Print("Border Watch couldn't build its window: " .. tostring(err))
+        return
+    end
     self.frame:SetShown(not self.frame:IsShown())
 end
 
@@ -2624,12 +2711,34 @@ local function GuildWindow()
     return _G.CommunitiesFrame or _G.GuildFrame
 end
 
+-- Blizzard hangs its side tabs off the right edge of the guild window, so
+-- find the rightmost thing attached to it and sit beside that instead.
+local function RightEdge(gw)
+    local edge = gw:GetRight() or 0
+    local widest = edge
+    local function Walk(frame, depth)
+        for _, child in ipairs({ frame:GetChildren() }) do
+            if child:IsShown() and child ~= BW.UI.frame and not child.borderWatchButton then
+                local r = child:GetRight()
+                if r and r > widest and r < edge + 200 then widest = r end
+                if depth < 2 then Walk(child, depth + 1) end
+            end
+        end
+    end
+    Walk(gw, 1)
+    return edge, widest
+end
+
 function UI:Dock()
     local gw = GuildWindow()
     if not gw then return end
     self:Build()
+    local edge, widest = RightEdge(gw)
+    local scale = (self.frame:GetEffectiveScale() or 1)
+    local gwScale = (gw:GetEffectiveScale() or 1)
+    local extra = math.max(0, (widest - edge) * gwScale / scale)
     self.frame:ClearAllPoints()
-    self.frame:SetPoint("TOPLEFT", gw, "TOPRIGHT", 6, 0)
+    self.frame:SetPoint("TOPLEFT", gw, "TOPRIGHT", extra + 8, 0)
     self.frame:Show()
     self.docked = true
 end

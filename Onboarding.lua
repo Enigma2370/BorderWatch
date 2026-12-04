@@ -1,9 +1,9 @@
 -- Border Watch: welcome tour.
 -- A short guided walk through every tab, starting with Home. It opens by
 -- itself the first time the window is shown, and can be replayed with
--- /bbw tour or the "Take the tour" button on the Settings page.
+-- the "Take the tour" button on the Options page.
 -- Steps for things you can't use (officer-only tabs when you aren't an
--- officer) are skipped, and the Total RP 3 notes only appear if it's installed.
+-- officer) are skipped, and the text adapts to your rank and to Total RP 3.
 --   BW.db.tourSeen = true once the tour has been offered
 local _, BW = ...
 local O = BW:NewModule("Onboarding")
@@ -17,47 +17,73 @@ local GOLD = "|cffffd100"
 ---------------------------------------------------------------------------
 local function Officer() return BW:IsOfficer() end
 
+-- Your own rank name, if known.
+local function MyRank()
+    local rankName = select(2, GetGuildInfo("player"))
+    if type(rankName) ~= "string" or rankName == "" then
+        local me = BW:Me()
+        local r = me and BW.roster[me]
+        rankName = r and r.rankName
+    end
+    return rankName
+end
+
+-- Text is built per player so officers and members only read about what
+-- applies to them. A step's text can be a string or a function returning one.
 local STEPS = {
     {
         title = "Welcome to Border Watch",
-        text = "A toolbox for your guild: roster, professions, guild bank, recruitment and promotions, kept in sync between guildmates who have the addon.\n\n"
-            .. "This quick tour visits every tab, starting with Home. Use " .. GOLD .. "Next|r to move along, or " .. GOLD .. "Skip tour|r any time. "
-            .. "You can replay it later with " .. GOLD .. "/bbw tour|r or from the Settings page.",
+        text = function()
+            return "A toolbox for your guild: roster, professions, guild bank"
+                .. (Officer() and ", recruitment" or "") .. " and promotions, kept in sync between guildmates who have the addon.\n\n"
+                .. "This quick tour visits each tab, starting with Home. Use " .. GOLD .. "Next|r to move along, or " .. GOLD .. "Skip tour|r any time. "
+                .. "You can replay it later from " .. GOLD .. "Options|r."
+        end,
         page = "home", sub = "overview",
     },
     {
         title = "Home: Overview",
-        text = "Your guild at a glance: the Message of the Day, Guild Information, who's online, and upcoming guild events from the in-game calendar.\n\n"
-            .. "Click an online name to whisper them, or right-click for their details. Officers also get " .. GOLD .. "Edit MotD|r and " .. GOLD
-            .. "Edit Information|r buttons; those open Blizzard's guild window, because an addon can't change them directly.",
+        text = function()
+            return "Your guild at a glance: the Message of the Day, Guild Information, who's online, and upcoming guild events from the in-game calendar.\n\n"
+                .. "Click an online name to whisper them, or right-click for their details."
+                .. (Officer() and ("\n\nAs an officer you also get " .. GOLD .. "Edit MotD|r and " .. GOLD .. "Edit Information|r buttons.") or "")
+        end,
         page = "home", sub = "overview", tab = "home", subTab = "overview",
     },
     {
         title = "Home: Guild Rules",
-        text = "The guild's rules, written by the officers. Everyone can read them. Officers get an " .. GOLD .. "Edit|r button with a small formatting toolbar for headings, colours and bullets.",
+        text = function()
+            return "The guild's rules, written by the officers. Everyone can read them."
+                .. (Officer() and (" You get an " .. GOLD .. "Edit|r button with a small formatting toolbar for headings, colours and bullets.") or "")
+        end,
         page = "home", sub = "rules", tab = "home", subTab = "rules",
     },
     {
         title = "Home: Ranks Info",
-        text = "What each rank means and what it takes to move up. Your own progress towards the next rank is tracked on the Promotions tab.",
+        text = "What each rank means and what it takes to move up. Your own progress towards the next rank is on the Promotions tab.",
         page = "home", sub = "ranks", tab = "home", subTab = "ranks",
     },
     {
         title = "Home: Events Info",
-        text = "How guild events and roleplay events work: when they happen, how to sign up, and what's expected. Attending events counts towards promotions.",
+        text = "How guild events and roleplay events work: when they happen, how to sign up, and what's expected.",
         page = "home", sub = "events", tab = "home", subTab = "events",
     },
     {
         title = "Roster",
-        text = "Blizzard's guild roster, rebuilt: name, level, class, rank, zone, note and when someone was last online.\n\n"
-            .. "Click a column title to sort, use the search box (names, ranks, zones, professions), and untick " .. GOLD .. "Show offline|r to hide offline members. "
-            .. "Click a member for their details: notes, whisper, invite, Border Watch professions, and their " .. GOLD .. "Player notes|r if you're an officer.\n\n"
-            .. "Promote, demote and remove can't be done by an addon, so the " .. GOLD .. "Guild window|r button opens Blizzard's own.",
-        extra = function()
+        text = function()
+            local t = "The guild roster: name, level, class, rank, zone, note and when someone was last online.\n\n"
+                .. "Click a column title to sort, use the search box (names, ranks, zones, professions), and untick " .. GOLD .. "Show offline|r to hide offline members. "
+                .. "Click a member for their details: notes, whisper, invite and their Border Watch professions"
+            if Officer() then t = t .. ", plus your " .. GOLD .. "Player notes|r about them" end
+            t = t .. "."
             if BW.TRP3 and BW.TRP3:Available() then
-                return "\n\nTotal RP 3 found: the pop-out has a " .. GOLD .. "TRP Profile|r button that opens a member's roleplay profile."
+                t = t .. "\n\nTotal RP 3 found: the pop-out has a " .. GOLD .. "TRP Profile|r button that opens a member's roleplay profile."
+            elseif BW.TRP3 and BW.TRP3:Installed() then
+                t = t .. "\n\nTotal RP 3 integration is switched off in " .. GOLD .. "Options|r."
+            else
+                t = t .. "\n\nIf you install Total RP 3, the pop-out gets a " .. GOLD .. "TRP Profile|r button for roleplay profiles."
             end
-            return "\n\nIf you install Total RP 3, the pop-out gets a " .. GOLD .. "TRP Profile|r button for roleplay profiles."
+            return t
         end,
         page = "roster", tab = "roster",
     },
@@ -70,44 +96,74 @@ local STEPS = {
     },
     {
         title = "Guild Bank",
-        text = "A copy of the real guild vault, with the same tabs and grid. It updates whenever someone with the addon opens the vault, so you can browse it from anywhere.\n\n"
-            .. "Click an item to ask for it. Officers see the open requests and mark them done or denied.",
+        text = function()
+            return "A copy of the guild vault, with the same tabs and grid. It updates whenever someone with the addon opens the vault, so you can browse it from anywhere.\n\n"
+                .. (Officer() and "Click an item to see it, and use the requests list to mark open requests done or denied."
+                    or "Click an item to ask for it. An officer will see your request.")
+        end,
         page = "bank", tab = "bank",
     },
     {
         title = "Recruitment",
-        text = "Officers only: shared recruitment messages, with a cooldown per channel that the whole guild respects. You'll get a reminder when it's time to post.\n\n"
-            .. "Blizzard only allows a post from a real click, so use the " .. GOLD .. "Post|r buttons.",
+        text = "Shared recruitment messages, with a cooldown per channel that the whole guild respects. You'll get a reminder when it's time to post; press " .. GOLD .. "Post|r to send one.",
         page = "recruit", tab = "recruit", when = Officer,
     },
     {
         title = "Promotions: Members",
-        text = "A checklist for every member, built from the rank sheet. Days at rank and event attendance are counted for you; officers tick off roleplay events, Discord and council votes.\n\n"
-            .. "Pick the rank you're going for to see exactly what's left.",
+        text = function()
+            local rank = MyRank()
+            local cfg = rank and BW.RankConfig.ladder[rank]
+            local t
+            if cfg and cfg.next and #cfg.next > 1 then
+                t = "You're a " .. GOLD .. rank .. "|r. From here you can go on to " .. table.concat(cfg.next, ", ", 1, #cfg.next - 1)
+                    .. " or " .. cfg.next[#cfg.next] .. ". Choose your path with the buttons in your details to see exactly what's left."
+            elseif cfg and cfg.next and #cfg.next == 1 then
+                t = "You're a " .. GOLD .. rank .. "|r, and the next rank is " .. cfg.next[1] .. ". Your details show exactly what's left."
+            elseif rank then
+                t = "You're a " .. GOLD .. rank .. "|r. Select a member to see their checklist."
+            else
+                t = "A checklist for every member, built from the rank sheet. Select a name to see what's left."
+            end
+            t = t .. "\n\nTime at rank and event attendance are counted for you."
+            if Officer() then
+                t = t .. " As an officer you tick off roleplay events, Discord and council votes, and can pick a member's path."
+            else
+                t = t .. " Officers tick off the roleplay events, Discord and council votes."
+            end
+            return t
+        end,
         page = "promos", sub = "members", tab = "promos", subTab = "members",
     },
     {
         title = "Promotions: Events",
-        text = "Upcoming guild events from the in-game calendar (sign up in the calendar itself). Officers press " .. GOLD .. "Log event|r to record who is in their group, which counts towards promotions.",
+        text = function()
+            return "Upcoming guild events from the in-game calendar. Sign up in the calendar itself."
+                .. (Officer() and (" Press " .. GOLD .. "Log event|r to record who is in your group.") or "")
+        end,
         page = "promos", sub = "events", tab = "promos", subTab = "events",
     },
     {
         title = "Promotions: Player notes",
-        text = "Officers only: private, timestamped notes on each member. They only travel over the officer channel, so non-officers never receive them.\n\n"
+        text = "Private, timestamped notes on each member. They only travel over the officer channel, so non-officers never receive them.\n\n"
             .. "The same notes show in the Roster pop-out, and you can add or delete them from either place.",
         page = "promos", sub = "notes", tab = "promos", subTab = "notes", when = Officer,
     },
     {
-        title = "Settings",
-        text = "The gear icon: switch theme, open Border Watch beside the guild window (J), resize and move notifications, sync with the guild, officer options, and the full list of slash commands.",
-        page = "settings", gear = true,
+        title = "Options",
+        text = function()
+            local t = "The " .. GOLD .. "Options|r button: switch theme, scale the window, open Border Watch beside the guild window (J), adjust notifications, sync with the guild"
+            if BW.TRP3 and BW.TRP3:Installed() then t = t .. ", turn Total RP 3 integration on or off" end
+            if Officer() then t = t .. ", and set the officer options" end
+            return t .. "."
+        end,
+        page = "settings", tab = "settings",
     },
     {
         title = "You're all set",
         text = "That's every tab. A few last tips:\n\n"
             .. GOLD .. "/bbw|r opens or closes the window.\n"
-            .. GOLD .. "/bbw sync|r asks the guild for fresh data. Everyone needs Border Watch for syncing to work.\n"
-            .. GOLD .. "/bbw tour|r replays this tour.",
+            .. GOLD .. "/bbw options|r opens the Options page.\n"
+            .. "Syncing works between guildmates who all have Border Watch, so tell your friends. You can replay this tour from Options.",
         page = "home", sub = "overview",
     },
 }
@@ -248,7 +304,7 @@ function O:Render()
 
     card.step:SetText(string.format("Step %d of %d", self.index, #self.steps))
     card.title:SetText(st.title)
-    card.body:SetText(st.text .. (st.extra and st.extra() or ""))
+    card.body:SetText(type(st.text) == "function" and st.text() or st.text)
     card.back:SetShown(self.index > 1)
     card.next:SetText(self.index == 1 and "Start tour" or (self.index == #self.steps and "Finish" or "Next"))
     card.skip:SetShown(self.index < #self.steps)
@@ -257,7 +313,7 @@ function O:Render()
     card:Show()
 
     -- highlights: the tab, and the sub-tab if any
-    local target = (st.tab and UI.frame.tabs[st.tab]) or (st.gear and UI.frame.gear) or nil
+    local target = st.tab and UI.frame.tabs[st.tab] or nil
     Mark(self.hl[1], target)
     Mark(self.hl[2], st.subTab and page and page.tabs and page.tabs[st.subTab] or nil)
 end

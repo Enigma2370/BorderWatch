@@ -88,6 +88,7 @@ function CD:Scan()
         end
     end
     local me = BW:Me()
+    if not me or not BW.roster[me] then return end -- roster not loaded yet: our name may still be just a first name
     local old = store[me]
     -- A cooldown that has run out reads as 0. Keep its old expiry time
     -- instead (it still counts as ready) so the "ready" heads-up can see it.
@@ -166,11 +167,19 @@ function CD:Board()
     local out = {}
     local now = time()
     for _, c in ipairs(self.TRACKED) do
-        local rows = {}
-        for who, e in pairs(self:Store() or {}) do
+        local rows, byWho = {}, {}
+        for rawWho, e in pairs(self:Store() or {}) do
+            local who = BW:NormalizeName(rawWho) or rawWho -- "Moist" and "Moist Fleeb" are one person
             local ready = e.list[c.key]
             if ready ~= nil then
-                rows[#rows + 1] = { who = who, ready = ready, isReady = ready <= now, t = e.t }
+                local row = byWho[who]
+                if not row then
+                    row = { who = who, ready = ready, isReady = ready <= now, t = e.t }
+                    byWho[who] = row
+                    rows[#rows + 1] = row
+                elseif (e.t or 0) > (row.t or 0) then -- keep the newest report
+                    row.ready, row.isReady, row.t = ready, ready <= now, e.t
+                end
             end
         end
         table.sort(rows, function(a, b)
@@ -184,9 +193,9 @@ function CD:Board()
 end
 
 function CD:ReadyCount()
-    local n, now = 0, time()
-    for _, e in pairs(self:Store() or {}) do
-        for _, ready in pairs(e.list) do if ready <= now then n = n + 1 end end
+    local n = 0
+    for _, grp in ipairs(self:Board()) do
+        for _, row in ipairs(grp.rows) do if row.isReady then n = n + 1 end end
     end
     return n
 end
