@@ -2526,7 +2526,7 @@ function UI:Build()
     local options = T:Button(f, "Options", 70, math.min(f.headerHeight or 20, 20))
     local closeBtn = rawget(f, "closeBtn")
     if type(closeBtn) == "table" then
-        options:SetPoint("RIGHT", closeBtn, "LEFT", -2, 0) -- level with the close button
+        options:SetPoint("RIGHT", closeBtn, "LEFT", T:IsDark() and -2 or 0, 0) -- level with the close button
     else
         options:SetPoint("TOPRIGHT", f, "TOPRIGHT", -34, -4)
     end

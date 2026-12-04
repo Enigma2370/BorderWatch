@@ -117,27 +117,26 @@ function T:Window(name, w, h, titleText)
         end
     end
     f:SetSize(w, h)
-    -- Header geometry. The template's title bar art is about 19px tall, measured
-    -- from the live window: inner band y=3..21, centre y=12. The close button,
-    -- Options button and title text are all centred on that line. (Dark theme
-    -- draws its own 24px bar.)
+    -- Header: copied from Blizzard's own frame templates (the same ones the
+    -- Guild window is built on). The template's title bar (TitleBg) is 17px
+    -- tall at y=-3, its title text sits at y=-5, and its close button is the
+    -- stock 32px one at +4,+5. We use those as they are. The Dark theme draws
+    -- its own 24px bar instead.
     local dark = self:IsDark()
-    local H, top = dark and 24 or 18, dark and 1 or 3
-    f.headerHeight, f.headerTop = H, top
-    -- cosmetic only: if anything here misbehaves, keep the default look
-    pcall(function()
-        local closeBtn = f.CloseButton
-        if type(closeBtn) == "table" and not dark then
-            f.closeBtn = closeBtn
-            closeBtn:SetSize(H + 2, H + 2)
-            closeBtn:ClearAllPoints()
-            closeBtn:SetPoint("TOPRIGHT", f, "TOPRIGHT", -2, -(top - 1))
-        end
-    end)
+    local closeBtn = rawget(f, "closeBtn")
+    if type(closeBtn) ~= "table" and type(f.CloseButton) == "table" then closeBtn = f.CloseButton; f.closeBtn = closeBtn end
+    local H = 24
+    if not dark then
+        H = 17
+        local bg = f.TitleBg
+        if type(bg) == "table" and type(bg.GetHeight) == "function" then H = bg:GetHeight() or 17 end
+        if H < 12 or H > 30 then H = 17 end
+    end
+    f.headerHeight = H
     local title = f:CreateFontString(nil, "OVERLAY", self:IsDark() and "GameFontNormal" or "GameFontHighlight")
     -- Left-aligned in both themes: the Sync/Dock/Theme controls sit on the
     -- right of the title bar and used to cover a centered title.
-    title:SetPoint("LEFT", f, "TOPLEFT", 10, -(top + H / 2))
+    title:SetPoint("TOPLEFT", 10, dark and -7 or -5)
     title:SetDrawLayer("OVERLAY", 7)
     if self:IsDark() then
         title:SetTextColor(T.accent[1], T.accent[2], T.accent[3])
