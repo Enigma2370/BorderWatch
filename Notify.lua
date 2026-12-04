@@ -1,0 +1,163 @@
+-- Border Watch: on-screen notifications (recruitment reminder, new bank
+-- requests). One popup, movable and resizable from the Settings page.
+--   BW.db.notify = { point, relPoint, x, y, scale, unlocked }
+local _, BW = ...
+local N = BW:NewModule("Notify")
+
+N.MIN_SCALE, N.MAX_SCALE = 0.6, 2.0
+
+function N:Settings()
+    BW.db.notify = BW.db.notify or {}
+    local s = BW.db.notify
+    s.scale = s.scale or 1
+    return s
+end
+
+local function ApplyPosition(f)
+    local s = N:Settings()
+    f:ClearAllPoints()
+    if s.point then
+        f:SetPoint(s.point, UIParent, s.relPoint or s.point, s.x or 0, s.y or 0)
+    else
+        f:SetPoint("TOP", UIParent, "TOP", 0, -140)
+    end
+    f:SetScale(s.scale)
+end
+
+function N:Frame()
+    if self.frame then return self.frame end
+    local f = CreateFrame("Frame", "BorderWatchNotification", UIParent, "BackdropTemplate")
+    f:SetSize(340, 80)
+    f:SetFrameStrata("DIALOG")
+    f:SetClampedToScreen(true)
+    BW.Theme:Panel(f, 0.92)
+    f.text = f:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    f.text:SetPoint("TOP", 0, -12)
+    f.text:SetWidth(316)
+    f.text:SetWordWrap(true)
+    f.btns = {}
+    for i = 1, 2 do
+        local b = BW.Theme:Button(f, "", 120, 22)
+        if i == 1 then
+            b:SetPoint("BOTTOMRIGHT", f, "BOTTOM", -4, 10)
+        else
+            b:SetPoint("BOTTOMLEFT", f, "BOTTOM", 4, 10)
+        end
+        f.btns[i] = b
+    end
+    -- drag handle, only while unlocked
+    f:SetMovable(true)
+    f:RegisterForDrag("LeftButton")
+    f:SetScript("OnDragStart", function(self) if N:Settings().unlocked then self:StartMoving() end end)
+    f:SetScript("OnDragStop", function(self)
+        self:StopMovingOrSizing()
+        local point, _, relPoint, x, y = self:GetPoint()
+        local s = N:Settings()
+        s.point, s.relPoint, s.x, s.y = point, relPoint, x, y
+    end)
+    f.anchor = f:CreateTexture(nil, "OVERLAY")
+    f.anchor:SetAllPoints()
+    f.anchor:SetColorTexture(BW.Theme.accent[1], BW.Theme.accent[2], BW.Theme.accent[3], 0.18)
+    f.anchor:Hide()
+    f:Hide()
+    ApplyPosition(f)
+    self.frame = f
+    return f
+end
+
+-- Show a notification. tag lets the owner hide only its own ("recruit").
+-- buttons = { { label, onClick }, ... } (up to 2); no buttons = just "OK".
+function N:Show(tag, text, buttons, autoHide)
+    local f = self:Frame()
+    if self:Settings().unlocked then return end -- don't fight the anchor preview
+    f.tag = tag
+    f.text:SetText(text)
+    buttons = buttons or { { "OK" } }
+    for i, b in ipairs(f.btns) do
+        local spec = buttons[i]
+        b:SetShown(spec ~= nil)
+        if spec then
+            b:SetText(spec[1])
+            b:SetScript("OnClick", function()
+                f:Hide()
+                if spec[2] then spec[2]() end
+            end)
+            -- e.g. "Post it": a macro button gets laid over this one on hover
+            b:SetScript("OnEnter", spec.attach and function(self) spec.attach(self) end or nil)
+        end
+    end
+    -- a single button sits in the middle
+    f.btns[1]:ClearAllPoints()
+    if #buttons == 1 then
+        f.btns[1]:SetPoint("BOTTOM", f, "BOTTOM", 0, 10)
+    else
+        f.btns[1]:SetPoint("BOTTOMRIGHT", f, "BOTTOM", -4, 10)
+    end
+    f:SetHeight(math.max(80, (f.text:GetStringHeight() or 14) + 56))
+    f:EnableMouse(true)
+    f:Show()
+    if self.hideTimer then self.hideTimer:Cancel() end
+    self.hideTimer = autoHide and C_Timer.NewTimer(autoHide, function()
+        if f.tag == tag then f:Hide() end
+    end) or nil
+end
+
+function N:Hide(tag)
+    local f = self.frame
+    if f and f:IsShown() and (tag == nil or f.tag == tag) and not self:Settings().unlocked then f:Hide() end
+end
+
+function N:IsShowing(tag)
+    local f = self.frame
+    return f and f:IsShown() and f.tag == tag
+end
+
+-- Unlocked: the popup stays up as a drag handle so you can place it.
+function N:SetUnlocked(on)
+    local s = self:Settings()
+    s.unlocked = on or nil
+    local f = self:Frame()
+    f.anchor:SetShown(on)
+    if on then
+        f.tag = "anchor"
+        f.text:SetText("|cff4fc3f7Border Watch notifications|r\nDrag me where you want notifications to appear.")
+        f.btns[2]:Hide()
+        f.btns[1]:ClearAllPoints()
+        f.btns[1]:SetPoint("BOTTOM", f, "BOTTOM", 0, 10)
+        f.btns[1]:SetText("Lock position")
+        f.btns[1]:SetShown(true)
+        f.btns[1]:SetScript("OnClick", function()
+            N:SetUnlocked(false)
+            BW:Fire("SETTINGS_CHANGED")
+        end)
+        f:SetHeight(80)
+        f:EnableMouse(true)
+        f:Show()
+    else
+        f:Hide()
+    end
+end
+
+function N:SetScale(scale)
+    local s = self:Settings()
+    s.scale = math.max(N.MIN_SCALE, math.min(N.MAX_SCALE, math.floor(scale * 10 + 0.5) / 10))
+    self:Frame():SetScale(s.scale)
+end
+
+function N:ResetPosition()
+    local s = self:Settings()
+    s.point, s.relPoint, s.x, s.y = nil, nil, nil, nil
+    ApplyPosition(self:Frame())
+end
+
+function N:Test()
+    local s = self:Settings()
+    if s.unlocked then return end
+    self:Show("test", "This is what Border Watch notifications look like.\nSize: " .. math.floor(s.scale * 100) .. "%",
+        { { "Nice" } }, 10)
+end
+
+function N:OnLogin()
+    -- never come back stuck in "unlocked" after a reload
+    self:Settings().unlocked = nil
+end
