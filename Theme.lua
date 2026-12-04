@@ -117,26 +117,21 @@ function T:Window(name, w, h, titleText)
         end
     end
     f:SetSize(w, h)
-    -- Header geometry: the bar, the close button and the title text share one
-    -- height and one vertical centre.
+    -- Header geometry. The template's title bar art is about 19px tall, measured
+    -- from the live window: inner band y=3..21, centre y=12. The close button,
+    -- Options button and title text are all centred on that line. (Dark theme
+    -- draws its own 24px bar.)
     local dark = self:IsDark()
-    local H, top = dark and 24 or 26, dark and 1 or 3
+    local H, top = dark and 24 or 18, dark and 1 or 3
     f.headerHeight, f.headerTop = H, top
     -- cosmetic only: if anything here misbehaves, keep the default look
     pcall(function()
         local closeBtn = f.CloseButton
         if type(closeBtn) == "table" and not dark then
             f.closeBtn = closeBtn
-            closeBtn:SetSize(H, H)
+            closeBtn:SetSize(H + 2, H + 2)
             closeBtn:ClearAllPoints()
-            closeBtn:SetPoint("TOPRIGHT", f, "TOPRIGHT", -top, -top)
-        end
-        local bg = f.TitleBg
-        if type(bg) == "table" and not dark then
-            bg:ClearAllPoints()
-            bg:SetPoint("TOPLEFT", f, "TOPLEFT", top, -top)
-            bg:SetPoint("TOPRIGHT", f, "TOPRIGHT", -top, -top)
-            bg:SetHeight(H)
+            closeBtn:SetPoint("TOPRIGHT", f, "TOPRIGHT", -2, -(top - 1))
         end
     end)
     local title = f:CreateFontString(nil, "OVERLAY", self:IsDark() and "GameFontNormal" or "GameFontHighlight")

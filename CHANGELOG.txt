@@ -3,6 +3,14 @@ Guild addon for <Barrens Border Watch> on WoW Forever.
 Newest version first.
 
 ==========================================================================
+v0.9.5
+==========================================================================
+- Title bar: measured against a real screenshot. The Blizzard header art is
+  only about 19px tall, so the close button, Options button and title text
+  are now sized to fit it and centred on its middle line (they were sitting
+  about 5px low and the close button was taller than the bar).
+
+==========================================================================
 v0.9.4
 ==========================================================================
 - Fixed: the window wouldn't open in v0.9.3 (and the last 0.9.2 build).
