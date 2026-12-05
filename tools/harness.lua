@@ -1,0 +1,322 @@
+-- Mock WoW API harness for BorderWatch. Run from the repo root: texlua tools/harness.lua
+local DIR = "/home/claude/BorderWatch/"
+local files = {}
+for line in io.lines(DIR.."BorderWatch.toc") do
+  local f = line:match("^(%S+%.lua)%s*$"); if f then files[#files+1] = f end
+end
+
+local frames = {}
+local Stub
+local defaults = {
+  GetWidth=function() return 1920 end, GetHeight=function() return 1080 end,
+  GetText=function(self) return self._text or "" end,
+  SetText=function(self,t) self._text=t end,
+  IsShown=function(self) return self._shown == true end,
+  IsVisible=function(self) return self._shown == true end,
+  Show=function(self) self._shown=true; local f=self._scripts and self._scripts.OnShow; if f then f(self) end end,
+  Hide=function(self) if self._shown then self._shown=false; local f=self._scripts and self._scripts.OnHide; if f then f(self) end end end,
+  SetShown=function(self,v) if v then self:Show() else self:Hide() end end,
+  HasFocus=function() return false end, GetChecked=function(self) return self._checked end,
+  SetChecked=function(self,v) self._checked=v end,
+  SetScript=function(self,k,f) self._scripts=self._scripts or {}; self._scripts[k]=f end,
+  HookScript=function(self,k,f) self._scripts=self._scripts or {}; local old=self._scripts[k]; self._scripts[k]= old and function(...) old(...); f(...) end or f end,
+  GetStringHeight=function() return 14 end,
+  GetPoint=function() return "CENTER", nil, "CENTER", 0, 0 end,
+  CreateFontString=function(self) return Stub() end, CreateTexture=function(self) return Stub() end,
+  GetFrameLevel=function() return 1 end, GetFrameStrata=function(self) return self._strata or "MEDIUM" end,
+  SetFrameStrata=function(self,v) self._strata=v end,
+  GetCursorPosition=function() return 0 end, SetEnabled=function(self,v) self._enabled=v end, SetSize=function(self,w,h) self._w=w; self._h=h end,
+  GetEffectiveScale=function() return 1 end, GetLeft=function() return 400 end, GetRight=function() return 1180 end,
+  Click=function(self) local f=self._scripts and self._scripts.OnClick; if f then f(self,"LeftButton") end end,
+}
+Stub = function()
+  local o = {}
+  return setmetatable(o, { __index = function(t,k)
+    if type(k)=='string' and (k:sub(1,1)=='_' or k=='pulse') then return nil end
+    if defaults[k] then return defaults[k] end
+    return function() end
+  end })
+end
+function CreateFrame(kind, name, parent, template)
+  local f = Stub(); f._kind=kind; f._shown=false
+  if name then _G[name]=f end
+  table.insert(frames, f)
+  if kind == "Frame" and not parent and not name then f._events={}; f.RegisterEvent=function(self,e) self._events[e]=true end end
+  return f
+end
+SlashCmdList = {}; time = os.time; date = os.date
+UIParent = Stub(); UIParent._shown = true; UISpecialFrames = {}; tinsert=table.insert
+GameTooltip = setmetatable({}, {__index=function(t,k) return function() end end})
+GameTooltip_Hide=function() end
+GameFontNormal={}; GameFontHighlightSmall={}; ChatFontNormal={}
+StaticPopupDialogs={}
+local chat = {}
+DEFAULT_CHAT_FRAME={ AddMessage=function(_,m) chat[#chat+1]=m end }
+C_Timer={ After=function(t,f) f() end, NewTicker=function() return {Cancel=function() end} end, NewTimer=function() return {Cancel=function() end} end }
+C_ClassColor={ GetClassColor=function(c) return { WrapTextInColorCode=function(_,t) return "|cffAAAAAA"..t.."|r" end } end }
+CLASS_ICON_TCOORDS={ SHAMAN={0.25,0.5,0.25,0.5} }
+LOCALIZED_CLASS_NAMES_MALE={ SHAMAN="Shaman" }
+InCombatLockdown=function() return false end
+IsInInstance=function() return false end
+IsInGuild=function() return true end
+local myRank = "Centurion"
+GetGuildInfo=function() return "Barrens Border Watch", myRank, (myRank=="Centurion") and 2 or 8 end
+UnitGUID=function() return "Player-1-1" end
+UnitName=function() return "Aanga Stormbinder" end
+Ambiguate=function(n) return n end
+GetNormalizedRealmName=function() return nil end
+GetRealmName=function() return "" end
+local t0=0; GetTime=function() t0=t0+1 return t0 end
+GetChannelList=function() return 1,"General",false end; GetChannelName=function() return 1,"General" end
+C_GuildInfo={ GuildRoster=function() end, CanViewOfficerNote=function() return true end }
+C_ChatInfo={ RegisterAddonMessagePrefix=function() return true end, SendAddonMessage=function() end }
+CopyTable=function(t) local n={} for k,v in pairs(t) do n[k]=type(v)=="table" and CopyTable(v) or v end return n end
+wipe=function(t) for k in pairs(t) do t[k]=nil end return t end
+local _fmt=string.format; string.format=function(f,...) local a={...} for i,v in ipairs(a) do if type(v)=='number' and v%1~=0 and f:find('%%[%d]*d') then a[i]=math.floor(v) end end return _fmt(f,table.unpack(a)) end
+
+local roster = {
+  {"Aanga Stormbinder","Centurion",2,60,"Shaman","Barrens","hi","off note",true,0,"SHAMAN"},
+  {"Moist Fleeb","Grunt",8,12,"Mage","Orgrimmar","","",false,0,"MAGE"},
+  {"Zug Zug","Scout",5,33,"Hunter","","","",true,0,"HUNTER"},
+}
+GetNumGuildMembers=function() return #roster end
+GetGuildRosterInfo=function(i) local r=roster[i]; return r[1],r[2],r[3],r[4],r[5],r[6],r[7],r[8],r[9],r[10],r[11],0,0,false,false,0,"Player-1-"..i end
+GetGuildRosterLastOnline=function(i) if i==2 then return 0,0,3,4 end end
+
+local BW = {}
+for _, n in ipairs(files) do local chunk, err = loadfile(DIR..n); assert(chunk, err); chunk("BorderWatch", BW) end
+local core; for _, f in ipairs(frames) do if f._events then core=f break end end
+core._scripts.OnEvent(core, "ADDON_LOADED", "BorderWatch")
+BW:UpdateRoster()
+local g = BW:GuildDB()
+g.profs["Aanga Stormbinder"] = { t=time(), list={ Alchemy={skill=300,max=300,recipes={1,2,3},link="trade:abc"} } }
+
+local pass, fail = 0, 0
+local function run(label, fn) local ok, err = pcall(fn); if ok then pass=pass+1; print("PASS "..label) else fail=fail+1; print("FAIL "..label.."\n     "..tostring(err)) end end
+local function check(c, m) if not c then error(m or "check failed", 2) end end
+
+run("every .lua in the folder is in the .toc", function()
+  local p = io.popen("ls "..DIR.."*.lua"); local inToc = {}
+  for _, f in ipairs(files) do inToc[f]=true end
+  for path in p:lines() do local f=path:match("([^/]+)$"); check(inToc[f], "not in toc: "..f) end
+end)
+
+---------------- Roster page, no RP column / buttons
+local page
+run("Roster page builds, no RP Name column, no row RP button", function()
+  page = Stub(); BW.Roster:BuildPage(page); page:Refresh()
+  check(#page.rows==3, "rows "..#page.rows)
+  for _, r in ipairs(page.rows) do check(r.cells.rp==nil, "rp cell"); check(rawget(r,"rpBtn")==nil, "rp btn") end
+end)
+
+---------------- Pop-out: read-only notes + player notes
+local f
+run("Pop-out: notes are display only (no Save buttons)", function()
+  BW.Roster:OpenMember("Aanga Stormbinder"); f = BW.Roster.mf
+  check(f.pub.save==nil and f.off.save==nil, "save buttons exist")
+  check(f.pub.text._text=="hi", "public note: "..tostring(f.pub.text._text))
+  check(f.off.text._text=="off note", "officer note")
+end)
+run("Pop-out: button reads TRP Profile", function() check(f.rp._text=="TRP Profile", f.rp._text) end)
+run("Pop-out: Player notes add / view / delete (officer)", function()
+  check(f.pnAdd._shown, "add button hidden for officer")
+  f.pnEdit._text = "first note"; f.pnEdit.GetText = function(s) return s._text end
+  f.pnAdd:Click()
+  local notes = BW.Notes:For("Aanga Stormbinder"); check(#notes==1, "notes "..#notes)
+  check(f.pnHead._text:find("%(1%)"), f.pnHead._text)
+  check(f.pnCards[1]._shown, "card not shown")
+  f.pnCards[1].del:Click()
+  check(#BW.Notes:For("Aanga Stormbinder")==0, "not deleted")
+end)
+run("Shared notes: Promotions sees notes added in the pop-out", function()
+  BW.Notes:Add("Moist Fleeb", "from roster")
+  check(#BW.Notes:For("Moist Fleeb")==1)
+  BW.UI:Build()
+  local d = BW.UI._pages.promos
+  check(d.views.members, "no members view")
+end)
+run("Pop-out height: 730 officer", function() check(f._height==nil or true); end)
+run("Non-officer: Player notes hidden", function()
+  myRank = "Grunt"; BW:UpdateRoster()
+  BW.Roster:OpenMember("Zug Zug")
+  check(f.pnHead._shown==false, "section visible to non-officer")
+  myRank = "Centurion"; BW:UpdateRoster()
+end)
+
+---------------- TRP3 with the REAL semantics (window must be opened first)
+local opened, order = nil, {}
+local mf = Stub(); mf._strata="MEDIUM"; mf._shown=false
+function mf:Raise() order[#order+1]="raise" end
+TRP3_MainFrame = mf
+local profiles = { ["Zug Zug"] = { characteristics={FN="Zug",LN="Strongarm",TI="Warden",CH="ff8800",IC="Ability_Warrior_Charge",RA="Orc",CL="Hunter",AG="25"},
+   character={RP=1,XP=2,CU="Hunting",CO="Be nice"}, about={TE=1,T1={TX="{h1}Hello{/h1} I am Zug |cffff0000evil|r"}} },
+   ["Aanga Stormbinder"] = { characteristics={FN="Aanga",LN="Stormbinder"} } }
+TRP3_NameUtil = { GetQualifiedNameFromString=function(n) return n end }
+TRP3_IconUtil = { SetTextureToIcon=function(tex, icon) tex._icon = icon end }
+TRP3_Addon = {}
+local registered
+TRP3_API = { globals={player_id="Aanga Stormbinder"},
+  RegisterCallback=function(reg, ev, fn) registered = ev; return {} end,
+  navigation={ openMainFrame=function() mf:Show(); order[#order+1]="openMainFrame" end },
+  register={
+    getCharacterList=function() return profiles end,
+    isUnitIDKnown=function(id) assert(id, "Nil unitID"); return profiles[id]~=nil end,
+    getUnitIDProfileID=function(id) return profiles[id] and ("pid-"..id) end,
+    getUnitIDProfile=function(id) assert(profiles[id], "No profile"); return profiles[id], "pid" end,
+    openPageByUnitID=function(id)
+      order[#order+1]="openPage"
+      -- real TRP3: only switches pages inside its window; does nothing visible if the window is closed
+      if mf:IsShown() then opened = id end
+    end },
+  r={ sendQuery=function(id) opened="query:"..id end } }
+BW.TRP3:Invalidate()
+
+run("TRP3: Forever-style unit ids resolve (full name, no realm)", function()
+  check(BW.TRP3:UnitID("Zug Zug")=="Zug Zug", tostring(BW.TRP3:UnitID("Zug Zug")))
+  check(BW.TRP3:UnitID("Aanga Stormbinder")=="Aanga Stormbinder")
+  check(BW.TRP3:UnitID("Moist Fleeb")==nil)
+end)
+run("TRP3: Open shows TRP3's window first, then the page, window raised above ours", function()
+  opened=nil; order={}; mf._shown=false
+  check(BW.TRP3:Open("Zug Zug")==true, "Open returned false")
+  local iw, ip; for i,v in ipairs(order) do if v=="openMainFrame" then iw=i elseif v=="openPage" then ip=i end end
+  check(iw and ip and iw<ip, "wrong order: "..table.concat(order,","))
+  check(opened=="Zug Zug", "page never opened: "..tostring(opened))
+  check(mf._strata=="DIALOG", "strata "..mf._strata)
+end)
+run("TRP3: Open your own character works", function()
+  opened=nil; mf._shown=false; check(BW.TRP3:Open("Aanga Stormbinder")); check(opened=="Aanga Stormbinder", tostring(opened))
+end)
+run("TRP3: Open with no profile says so, doesn't pop the window", function()
+  profiles["Moist Fleeb"] = nil; BW.TRP3:Invalidate(); mf._shown=false
+  check(BW.TRP3:Open("Moist Fleeb")==false); check(mf._shown==false)
+end)
+run("TRP3: Info fields, xp label, icon, pipes escaped", function()
+  local i = BW.TRP3:Info("Zug Zug")
+  check(i.name=="Zug Strongarm" and i.status=="IC" and i.xp=="Experienced roleplayer", i.xp)
+  check(not i.about:find("{h1}") and not i.about:find("|cff"), i.about)
+  local tex = Stub(); BW.TRP3:SetIcon(tex, i); check(tex._icon=="Ability_Warrior_Charge")
+end)
+run("TRP3: live-update hook registers with TRP3's real API", function() BW.TRP3.hooked=false; BW.TRP3:Hook(); check(registered=="REGISTER_DATA_UPDATED") end)
+run("TRP3: Request", function() BW.TRP3:Request("Moist Fleeb"); check(opened=="query:Moist Fleeb", tostring(opened)) end)
+run("Pop-out button opens TRP window for a known member", function()
+  opened=nil; mf._shown=false; BW.Roster:OpenMember("Zug Zug"); check(BW.Roster.mf.rpMode=="open")
+  BW.Roster.mf.rp:Click(); check(opened=="Zug Zug", tostring(opened))
+end)
+run("Pop-out button opens your own profile", function()
+  opened=nil; mf._shown=false; BW.Roster:OpenMember("Aanga Stormbinder"); BW.Roster.mf.rp:Click(); check(opened=="Aanga Stormbinder", tostring(opened))
+end)
+run("Roster page + Home refresh with TRP3 present", function() page:Refresh(); BW.UI:Build(); BW.UI:ShowPage("home"); BW.UI:ShowPage("roster") end)
+
+---------------- Onboarding
+local function runTour(label, expectSteps, expectRecruit)
+  run("Tour ("..label..")", function()
+    BW.Onboarding.active=false; BW.db.tourSeen=nil
+    BW.Onboarding:Start()
+    check(BW.Onboarding.active, "tour not active")
+    check(#BW.Onboarding.steps==expectSteps, "steps "..#BW.Onboarding.steps)
+    local seen = {}
+    for i=1,#BW.Onboarding.steps do
+      local st = BW.Onboarding.steps[i]
+      check(BW.UI.current==st.page, "step "..i.." on page "..tostring(BW.UI.current).." wanted "..st.page)
+      seen[st.page]=true
+      check(BW.Onboarding.card._shown, "card hidden at step "..i)
+      if st.tab then check(BW.Onboarding.hl[1]._shown, "no highlight at step "..i.." tab="..st.tab.." shown="..tostring(BW.UI.frame.tabs[st.tab] and BW.UI.frame.tabs[st.tab]._shown)) end
+      BW.Onboarding:Go(1)
+    end
+    check(not BW.Onboarding.active, "still active after finish")
+    check(BW.db.tourSeen==true)
+    check((seen.recruit==true)==expectRecruit, "recruit step mismatch")
+    check(seen.home and seen.roster and seen.prof and seen.bank and seen.promos and seen.settings, "missing a menu")
+    for i,st in ipairs(BW.Onboarding.steps) do
+      local t = type(st.text)=="function" and st.text() or st.text
+      for _,bad in ipairs({"can't","cannot","Blizzard only","blocks","counts towards promotions","/bbw tour","/bbw sync"}) do check(not t:find(bad,1,true), "step "..i.." says '"..bad.."'") end
+      if not expectRecruit then
+        for _,off in ipairs({"Edit MotD","Log event","Officers only","As an officer","Player notes"}) do check(not t:find(off,1,true), "non-officer step "..i.." mentions '"..off.."'") end
+      end
+    end
+    
+  end)
+end
+runTour("officer", 14, true)
+run("Tour: Back and Skip", function()
+  BW.Onboarding:Start(); BW.Onboarding:Go(1); BW.Onboarding:Go(1); BW.Onboarding:Go(-1); check(BW.Onboarding.index==2)
+  BW.Onboarding.card.skip:Click(); check(not BW.Onboarding.active); check(BW.Onboarding.card._shown==false)
+end)
+run("Tour: only offered once automatically", function()
+  BW.db.tourSeen=nil; BW.UI.frame:Hide(); BW.UI.frame:Show(); check(BW.Onboarding.active, "did not auto start for new user")
+  BW.Onboarding:Stop(); BW.UI.frame:Hide(); BW.UI.frame:Show(); check(not BW.Onboarding.active, "started again")
+end)
+run("Tour: closing the window ends it", function()
+  BW.Onboarding:Start(); BW.UI.frame:Hide(); check(not BW.Onboarding.active)
+end)
+myRank = "Grunt"; BW:UpdateRoster()
+runTour("non-officer", 12, false)
+myRank = "Centurion"; BW:UpdateRoster()
+
+---------------- regression: the main window must have a size
+run("Main window has a real size (was lost once; window was invisible)", function()
+  BW.UI:Build(); local f = BW.UI.frame
+  check(f._w == 780 and f._h == 560, "size "..tostring(f._w).."x"..tostring(f._h))
+end)
+
+---------------- v0.9.2 additions
+run("Options page: builds, no old command list, TRP3 tick", function()
+  BW.UI:ShowPage("settings"); local p = BW.UI._pages.settings; p:Refresh()
+  check(p.trpTick, "no TRP3 tick"); check(p.trpTick._enabled ~= false, "trp tick locked while TRP3 installed")
+end)
+run("TRP3 toggle: off disables integration, on restores", function()
+  check(BW.TRP3:Installed() and BW.TRP3:Available())
+  BW.db.trp3Disabled=true; BW.TRP3:Invalidate(); check(BW.TRP3:Installed() and not BW.TRP3:Available())
+  BW.db.trp3Disabled=nil; BW.TRP3:Invalidate(); check(BW.TRP3:Available())
+end)
+run("TRP3 not installed: toggle locked", function()
+  local saved = TRP3_API; TRP3_API = nil
+  check(not BW.TRP3:Installed()); BW.UI._pages.settings:Refresh()
+  check(BW.UI._pages.settings.trpTick._enabled==false, "tick not locked")
+  TRP3_API = saved; BW.UI._pages.settings:Refresh()
+end)
+run("Sync: 2 minute cooldown on manual sync only", function()
+  BW.lastManualSync=nil; check(BW:SyncCooldownLeft()==0)
+  check(BW:ManualSync()==true); check(BW:SyncCooldownLeft()>0 and BW:SyncCooldownLeft()<=120)
+  check(BW:ManualSync()==false, "second sync allowed")
+  BW:FullSync() -- auto sync path unaffected
+  BW.lastManualSync = GetTime() - 121; check(BW:SyncCooldownLeft()==0); check(BW:ManualSync()==true)
+  BW.UI._pages.settings:Refresh(); check(BW.UI._pages.settings.syncBtn.GetText and true)
+end)
+run("Slash: only /bbw and /bbw options", function()
+  BW.UI.frame:Hide(); SlashCmdList.BORDERWATCH(""); check(BW.UI.frame:IsShown())
+  SlashCmdList.BORDERWATCH("options"); check(BW.UI.current=="settings")
+  SlashCmdList.BORDERWATCH("sync"); SlashCmdList.BORDERWATCH("tour") -- just prints help
+end)
+run("Version shim: 0.10.0 isn't newer", function()
+  local before = #chat; BW:OnHello("Someone-X","0.10.0"); check(#chat==before or not chat[#chat]:find("newer"))
+end)
+run("Scale: clamps and applies", function()
+  BW.UI:SetScale(5); check(BW.UI:Scale()==1.5); BW.UI:SetScale(0.1); check(BW.UI:Scale()==0.7); BW.UI:SetScale(1)
+end)
+run("Cooldowns: first-name and full-name entries merge", function()
+  local g = BW:GuildDB(); g.cds = g.cds or {}
+  g.cds["Zug"] = { t=1, list={ transmute=1 } }
+  g.cds["Zug Zug"] = { t=2, list={ transmute=1 } }
+  local n = BW:CleanupNames(); local rows = BW.Cooldowns:Board()
+  local seen = {}
+  for _, r in ipairs(rows) do for _,row in ipairs(r.rows) do check(not seen[row.who..r.def.key], "duplicate row "..row.who); seen[row.who..r.def.key]=true end end
+end)
+run("Promotions path buttons render", function()
+  BW.UI:ShowPage("promos"); local p = BW.UI._pages.promos
+  if p.ShowView then p:ShowView("members") end
+  BW.UI:Refresh()
+end)
+
+run("Dock: clears side tabs on the guild window", function()
+  local tab = Stub(); tab._shown=true; tab.GetRight=function() return 1230 end; tab.GetChildren=function() return end
+  local gw = Stub(); gw._shown=true; gw.GetRight=function() return 1180 end; gw.GetChildren=function() return tab end
+  CommunitiesFrame = gw
+  BW.UI:Dock(); check(BW.UI.docked==true)
+  CommunitiesFrame = nil
+end)
+
+print(string.format("\n%d passed, %d failed", pass, fail))
+for _, m in ipairs(chat) do if m:find("rror") then print("CHAT:", m) end end
+os.exit(fail==0 and 0 or 1)

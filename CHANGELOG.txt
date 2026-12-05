@@ -1,0 +1,548 @@
+BORDER WATCH - CHANGELOG
+Guild addon for <Barrens Border Watch> on WoW Forever.
+Newest version first.
+
+==========================================================================
+v0.9.7
+==========================================================================
+- Fixed: picking Trade in Recruitment posted to Trade (Local) instead.
+  Channel lookup matched any channel that merely started with "Trade";
+  it now matches the exact name (or the name plus " - <zone>").
+- Recruitment channel list trimmed to General, Trade and OOC. A saved
+  choice outside those (TradeLocal, Say, Yell, ...) resets to General.
+
+==========================================================================
+v0.9.2
+==========================================================================
+- Version numbering is back on 0.9.x. The previous build was labelled
+  0.10.0; it is now called 0.9.1 (clients still on the 0.10.0 label won't
+  trigger a "newer version" warning).
+- Tour: the text now adapts to you. Officer buttons and tabs are only
+  mentioned to officers, the Promotions step names your own rank and its
+  paths, and Total RP 3 notes match whether it is installed or switched
+  off. The Home: Events Info step no longer mentions promotions, and all
+  the "an addon can't do this" explanations are gone, also from the Roster
+  Guild window tooltips.
+- Fixed: Profession Cooldowns showed some players twice (a first-name
+  entry plus a first-and-last-name entry). Entries are merged, the scan
+  waits for the roster, and the list de-duplicates what it shows.
+- Promotions: the single "Change" button is now a row of labelled path
+  buttons. Hover one to see which classes it suits and what it leads to.
+  The current choice is highlighted; only officers (and the member
+  themselves) can change it.
+- Sync now has a 2 minute cooldown with a countdown on the button.
+  Automatic syncing is unchanged.
+- Options: the gear icon is now an Options button. Window resizing by
+  dragging is replaced by a -/+ scale control (70% to 150%) that also
+  scales the pop-out windows. New Total RP 3 integration tick (greyed out
+  when Total RP 3 isn't installed), bank alt tick, officer rank setting,
+  and troubleshooting buttons.
+- Slash commands trimmed to /bbw and /bbw options. post, bankalt, sync,
+  cleanup, resetprofs, calendar, cd, requests, status, ping, dock, theme,
+  vault, event, officerrank, roster, tour and rp are gone; the useful ones
+  moved into Options or have buttons in the tabs.
+- Guild window docking now sits beside the guild window's side tabs
+  instead of on top of them.
+- Options page: the command list is back (/bbw, /bbw options, /bbw help;
+  /bbw help prints it in chat). If the window can't be built, /bbw now
+  prints the error.
+- Version control: the project is a git repository with tools/release.py
+  (see "Version control" in the README). Builds numbered 0.9.3 to 0.9.6
+  were only interim fixes to this release and are folded into it here.
+
+==========================================================================
+v0.9.1 (was labelled 0.10.0)
+==========================================================================
+- New: welcome tour. The first time anyone opens Border Watch it walks
+  them through every tab, starting with Home (Overview, Guild Rules, Ranks
+  Info, Events Info), then Roster, Professions, Guild Bank, Recruitment,
+  Promotions (Members, Events, Player notes) and Settings. Each step opens
+  the real tab and highlights it. Steps for officer-only tabs are skipped
+  for everyone else. Replay it with "Take the tour" on the Settings page. Esc or Skip tour ends it.
+- Fixed: the Total RP 3 buttons did nothing. Total RP 3's "open profile"
+  call only switches pages inside its own window; it never opens the
+  window. Border Watch now opens the Total RP 3 window first and lifts it
+  above Border Watch (it used to sit behind it). Also fixed in the same
+  area: finding members on first-and-last-name realms like Forever (TRP3
+  files them by full name, no realm), the experience labels, profile icons,
+  and the live-update hook that refreshes the lists when TRP3 learns
+  something new.
+- Roster: the RP Name column and the RP buttons on the rows are gone. The
+  only TRP button is "TRP Profile" in the member pop-out (it says "Request
+  TRP" when you haven't seen their profile yet and they're online).
+  Hovering a name still shows a short RP summary.
+- Roster pop-out: public and officer notes are display only (the game
+  blocks addons from changing them), so their Save buttons are gone.
+- Renamed: Promotions "Officer notes" is now "Player notes" (tab, header
+  and window). Same notes, same privacy: officers only, sent only over the
+  officer channel.
+- New: a Player notes section in the Roster pop-out (officers). It shows
+  the same notes as the Promotions tab. Add or delete notes from either
+  place and the other updates straight away.
+- Home > Overview online list: the RP button is gone too. Right-click a
+  name for the member pop-out.
+
+==========================================================================
+v0.9.0
+==========================================================================
+- New Roster tab, between Home and Professions. A rebuild of Blizzard's
+  guild roster: name, level, class, rank, zone, note and last online, with
+  sortable columns (click a header), search (names, ranks, zones, notes,
+  professions and RP names) and a "Show offline" toggle. Offline members
+  are greyed out. The Note column hides itself when the window is too
+  narrow; resize the window wider to see it (it's always in the tooltip).
+- Click a member for the pop-out: class, level, rank, zone, last seen,
+  public note and officer note (editable when your guild rank allows it),
+  Whisper, Invite, their Total RP 3 profile summary, and their Border
+  Watch professions (skill, recipe count, hover for the recipe list, Open
+  for their real profession window while they're online).
+- Promote, demote and remove can't be done by an addon, so the pop-out and
+  the Roster page have a "Guild window" button that opens Blizzard's own,
+  like Edit MotD does on Home.
+- Total RP 3 support (optional; nothing changes if you don't have it):
+    - Roster page: an "RP Name" column and an RP button on every member
+      whose profile you've seen. The button opens their profile in TRP3.
+    - Home > Overview online list: the same RP button, RP details in the
+      tooltip, and right-click on a name for the member pop-out.
+    - Pop-out: RP Profile button, plus name, title, IC/OOC, race, class,
+      age, Currently / OOC info and the start of the About text. If you
+      haven't seen their profile yet and they're online, "Request RP" asks
+      them for it.
+    - Only reads what TRP3 already has on your computer. Nothing extra is
+      sent to the guild.
+- New commands: /bbw roster, and /bbw rp Name (open that member's TRP3
+  profile).
+- The roster data now also keeps public/officer notes and last-online time.
+
+==========================================================================
+v0.8.17
+==========================================================================
+- Home > Overview: the Message of the Day box is bigger, and Upcoming
+  events takes the remaining space.
+- Officers get "Edit MotD" and "Edit Information" buttons. They open
+  Blizzard's guild window, where those are edited (an addon can't change
+  them directly).
+- Formatting for Guild Rules, Ranks Info and Events Info:
+    # Heading   ## Subheading   ### Small heading
+    [b]gold text[/b]   [i]grey text[/i]
+    [color=red]text[/color]  (colour names, class names, or #rrggbb)
+    [center]a centred line[/center]
+    - bullet point
+  Headings really are bigger. Officers get a formatting toolbar in the
+  editor (H1, H2, Gold, Grey, Red, Green, Blue, Center, Bullet), and you
+  can hover "Hover for help" for the cheat sheet.
+- The starting Ranks Info text uses the new formatting (headings and gold
+  rank names). Pages an officer already edited keep their text.
+
+==========================================================================
+v0.8.16
+==========================================================================
+- Fixed: "attempted to index a table that cannot be indexed with secret
+  keys" in Calendar.lua during combat inside instances (e.g. BRD). Midnight
+  hides some game data in instance combat, and the calendar scan tried to
+  use a hidden value.
+- Reads of live game data (guild roster, calendar) now wait while you're
+  in combat inside an instance and run as soon as combat ends. Anything
+  still hidden is skipped instead of causing an error. The same guard is
+  on the cooldown tracker's spellcast check and the "joined the guild"
+  message.
+
+==========================================================================
+v0.8.15
+==========================================================================
+- Fixed: recruitment posting was blocked ("ADDON_ACTION_BLOCKED ... send")
+  because Forever doesn't let addons send chat messages from their own
+  code, even from a button click. Post buttons now work like a macro
+  button: when you hover a Post button, a hidden macro button is laid over
+  it, set up with "/1 <message>", and your click runs it as if you typed
+  the line. This covers the Post buttons on the Recruitment tab and
+  "Post it" on the reminder popup.
+- Cooldowns, rotation and "last guild post" update after a successful
+  post, as before. Clicking during a cooldown just tells you how long is
+  left.
+- /bbw post now opens the Recruitment tab instead of posting, since a
+  typed command can't post.
+- Posting doesn't work in combat (the macro button can't be set up then),
+  which matches the rest of recruitment.
+
+==========================================================================
+v0.8.14
+==========================================================================
+- New Home tab, first in the row. The window now opens on it.
+  - Overview: the guild Message of the Day, Guild Information (from the
+    Blizzard guild window), an online roster preview (rank order, class
+    colours, click to whisper, hover for level and zone), and upcoming
+    guild calendar events.
+  - Guild Rules, Ranks Info and Events Info: text pages everyone can read.
+    Officers get an Edit button (up to 4000 characters, with a counter).
+    Pages sync to the whole guild and show who last edited them and when.
+  - Ranks Info starts out filled in with the guild's rank breakdown and
+    promotion requirements. Guild Rules and Events Info start empty for
+    officers to write.
+
+==========================================================================
+v0.8.13
+==========================================================================
+- Promotions is now contextual:
+  - Members get "My progress": their rank, what they're going for, and the
+    checklist for the next rank, with "X of Y done". Once everything is
+    ticked, a banner says they're ready and to contact an officer, with a
+    "Whisper an officer" button (it finds an online officer).
+  - Officers keep the full overview (member list, Events, Officer notes).
+- Ready-for-promotion notifications:
+  - Members get a popup when they're ready, with "Whisper an officer".
+  - Officers get a popup listing everyone who became ready, with an
+    "Open Promotions" button.
+  - Each fires once per rank/goal, not over and over.
+- New "Joined on" next to "Rank since". It's tracked automatically:
+  - from the "X has joined the guild" message when it happens while
+    someone with the addon is online (exact),
+  - otherwise the day someone new first shows up on the roster (marked
+    *est.).
+  Officers can type the real date (YYYY-MM-DD) for anyone, including
+  members who joined before Border Watch.
+- "1 week of guild membership" now counts from "Joined on" and ticks
+  itself. If the join date isn't known, it falls back to "Rank since".
+  New requirement type in Ranks.lua: "joined".
+
+==========================================================================
+v0.8.12
+==========================================================================
+- Top crafters only lists crafting professions (Alchemy, Blacksmithing,
+  Cooking, Enchanting, Engineering, Leatherworking, Tailoring). Gathering
+  is left out.
+- Fixed the Top crafters panel stretching across the top of the
+  Professions tab and covering the title. It now sits on the right, next
+  to "Online now", in two columns of four. The hint text is shorter so it
+  fits.
+
+==========================================================================
+v0.8.11
+==========================================================================
+- Profession cooldown tracker. Each member's client reads their own
+  cooldowns and shares them with the guild:
+  - Transmute (all transmutes share one cooldown), Mooncloth, Salt Shaker
+    and Snowmaster 9000. The list is at the top of Cooldowns.lua, so more
+    are easy to add.
+  - "Cooldowns" button on the Professions tab (shows how many are ready),
+    or /bbw cd. It opens a window grouped by cooldown: who's Ready (green)
+    and how long the rest have left. Click a name to whisper.
+  - A popup tells you when one of your own cooldowns comes off.
+- Updates right after you use one of them, when you open a profession, and
+  every few minutes.
+
+==========================================================================
+v0.8.10
+==========================================================================
+- Professions header trimmed: only the "Online now" tile is left. The
+  Crafters, Professions and Recipes totals are gone.
+- "Shared with your guild" is replaced by "Top crafters": the highest
+  skilled member of each profession (Fishing and First Aid left out), in
+  two columns. Maxed skills show in green.
+
+==========================================================================
+v0.8.9
+==========================================================================
+- Professions icon view reworked:
+  - All icons sit in one lined-up row, split into Crafting (Alchemy,
+    Blacksmithing, Cooking, Enchanting, Engineering, Leatherworking,
+    Tailoring) and Gathering (Herbalism, Mining, Skinning).
+  - Clicking an icon lists that profession's members in the space below
+    the icons, with no separate screen. Click it again to close.
+  - Each tile shows members, plus how many are online in green. Hover for
+    details.
+- Fishing and First Aid are hidden from both the icon and list views to
+  save space. Recipe search still finds them (bandages etc.).
+- List view is grouped into Crafting and Gathering too.
+
+==========================================================================
+v0.8.8
+==========================================================================
+- Professions: the "Open" button (their real profession window) only shows
+  while that member is online, since it can't work otherwise. The tooltip
+  says when they're offline.
+- Professions: new icon view. Every profession gets an icon tile showing
+  how many members have it and how many are online. Click one to see
+  everyone with that profession, with "Back to all professions" at the top.
+  Professions nobody has yet show greyed out.
+- "Icon view" / "List view" button next to the search box switches between
+  icons and the dropdown list. Your choice is remembered. Searching always
+  shows results as a list.
+
+==========================================================================
+v0.8.7
+==========================================================================
+- Events simplified. Sign-ups now stay in the in-game calendar:
+  - "Upcoming guild events" lists the calendar's guild events (date, time,
+    who made it). Click one to open the calendar and sign up there.
+  - Officers get a "Log event" button on each one. It logs the event with
+    whoever is in your party or raid right then (or online guildies in your
+    zone if you're not grouped), and the row then shows "Logged".
+  - Removed: Border Watch's own event scheduling, the Going/Maybe/Can't
+    buttons, the sign-up windows, and event notifications. The calendar
+    handles all of that.
+- Logged attendance and "+ Log event now" are unchanged.
+
+==========================================================================
+v0.8.6
+==========================================================================
+- Guild calendar support. Guild events from the in-game calendar now show
+  in Promotions > Events, marked "(calendar)", next to Border Watch's own
+  events, all in date order.
+  - Going / Maybe / Can't answer on the real calendar (signing you up
+    first on sign-up events).
+  - Click a calendar event to see its real sign-up list, description and
+    creator.
+  - Officers: "Log it" turns the calendar's Going answers into logged
+    attendance, which counts toward promotions.
+  - "Open calendar" button on the Events view. Calendar events are edited
+    in the calendar itself.
+- New command: /bbw calendar shows what Border Watch can see on the
+  calendar.
+
+==========================================================================
+v0.8.5
+==========================================================================
+- Recruitment: "Last guild post" now also shows which channel it went to,
+  e.g. "3m ago by Aanga Stormbinder in Trade - City".
+- Guild events with sign-ups (Promotions > Events), kept inside Border
+  Watch:
+  - Officers schedule events (name, date, time, details) with
+    "+ Schedule event". Times are entered in your local time and shown in
+    each person's own.
+  - Everyone answers Going / Maybe / Can't right from the list, or opens an
+    event to see who signed up for each answer. Sign-ups sync guild-wide.
+  - Officers can edit or cancel an event. After it starts, "Log it" turns
+    the Going list into logged attendance, which counts toward promotions.
+  - Notifications: new events pop up with a Going button, and people who
+    said Going or Maybe get a heads-up 15 minutes before the start.
+- The Events view now has Upcoming events on top and Logged attendance
+  below. Logging an event on the spot still works ("+ Log event now").
+
+==========================================================================
+v0.8.4
+==========================================================================
+- New Settings page in the main window, opened with the gear icon in the
+  title bar (click it again to go back), or with /bbw settings. The title
+  bar is now just the gear.
+- Every option lives on the Settings page:
+  - Appearance: theme.
+  - Guild window: open beside the guild window (docking).
+  - Sync: Sync now and Ping guild buttons, plus sync status.
+  - Notifications: size (60% to 200%), an "Unlock" tickbox that shows an
+    anchor you can drag, Test notification, and Reset position.
+  - Officers: open bank requests automatically, and recruitment reminders
+    with the interval.
+  - Slash commands: the full list with descriptions.
+- Notifications are a proper popup now, used by the recruitment reminder
+  and, for officers, by new bank requests (with an "Open requests" button).
+- Removed from other places, now in Settings: the theme dropdown and dock
+  button (title bar), the reminder row (Recruitment tab), and the auto-open
+  tickbox (requests window).
+
+==========================================================================
+v0.8.3
+==========================================================================
+- Officers: when there are open requests, the requests window opens by
+  itself when you open the real guild bank in-game (it sits beside the
+  bank window) or switch to the Guild Bank tab. A checkbox in the requests
+  window, "Open automatically at the bank", turns this off. Members never
+  get it.
+
+==========================================================================
+v0.8.2
+==========================================================================
+- The main window is resizable: drag the grip in the bottom-right corner.
+  Minimum 760 x 520 so nothing gets squashed, maximum 1600 x 1200. Your
+  size is remembered between sessions. Right-click the grip to reset to
+  the default size.
+- The vault grid resizes its slots to fit the window, and tab buttons
+  stretch to the window width.
+
+==========================================================================
+v0.8.1
+==========================================================================
+- Guild Bank vault view uses the window better: bigger item slots (the
+  grid now fills the window width) and vault tabs moved into a row above
+  the grid, like the real vault, instead of a side column. Much less empty
+  space below and beside the grid.
+
+==========================================================================
+v0.8.0
+==========================================================================
+- The Requests tab has moved into the Guild Bank tab. A button at the top
+  right opens requests in their own pop-out window, like officer notes.
+  - Officers: "Requests (n open)" shows every request, with Done/Deny.
+  - Members: "My requests" shows only their own, with Cancel.
+- Sending a request opens the requests window so you can see it went
+  through.
+- New command: /bbw requests opens the requests window.
+- The tab buttons now stretch to fill the window, however many you can
+  see.
+
+==========================================================================
+v0.7.5
+==========================================================================
+- Fixed: guild bank, officer notes, events (and other saved data) seemed
+  to vanish between sessions. Saved data was filed under "guild@realm",
+  and Forever's realm name is blank or not loaded yet at login, so the
+  same guild got split across several save slots. Data is now filed by
+  guild name only, and every older copy is merged back in automatically,
+  keeping the newest version of each item.
+- Fixed: logging in before the game reported your guild rank could wipe
+  officer notes (it briefly looked like you weren't an officer).
+- /bbw vault now says the Guild Bank tab still shows saved data when you
+  haven't opened the vault since logging in.
+
+==========================================================================
+v0.7.4
+==========================================================================
+- Fixed: the window title and version number were hidden in the Blizzard
+  theme. The title is now left-aligned in both themes so the title-bar
+  buttons can't cover it.
+- Added this changelog (CHANGELOG.txt in the addon folder).
+
+==========================================================================
+v0.7.3
+==========================================================================
+- Recruitment cooldown is now per channel. Posting in General no longer
+  blocks Trade, and zone channels are tracked per zone (General - The
+  Barrens and General - Orgrimmar have separate timers). Cooldowns are
+  still shared guild-wide within the same channel.
+- The status line names the exact channel/zone you're about to post in.
+- Fixed: pressing Post during a cooldown skipped ahead in the message
+  rotation.
+
+==========================================================================
+v0.7.2
+==========================================================================
+- Recruitment posts go straight to the channel from your click (like a
+  macro) instead of being pasted into the chat box. This fixes the odd
+  formatting.
+- Added a 5-minute cooldown between recruitment posts to avoid spam. Post
+  buttons show a live countdown. Change R.COOLDOWN in Recruit.lua to adjust.
+
+==========================================================================
+v0.7.1
+==========================================================================
+- The Recruitment tab is officer-only. Non-officers don't see the tab,
+  can't post with /bbw post, and don't get reminder popups. The tabs close
+  up so there's no gap.
+
+==========================================================================
+v0.7.0
+==========================================================================
+- Theme dropdown in the title bar (replaces the cycle button).
+- Promotions tab split into three sections: Members, Events, and Officer
+  notes.
+- Events section: every logged event with date, name, who logged it and
+  attendance (hover for the attendee list). Officers can log and delete
+  events.
+- Officer notes: timestamped notes per member, each member in their own
+  notes window, with author and date on every note.
+- Notes are private. They sync only over the guild's officer channel, so
+  they never reach a non-officer's computer. Notes no longer travel with
+  the guild-wide member data. Old single-line notes are converted.
+  Non-officers' clients delete any old note data.
+- Non-officers no longer see +/- buttons, editable "Rank since" boxes, or
+  clickable requirement/attendance checkboxes.
+
+==========================================================================
+v0.6.5
+==========================================================================
+- Duplicate member names are merged automatically ("Moist", "Moist-",
+  "Moist-Fleeb" and "Moist Fleeb" become one entry). Recipes are never
+  lost in a merge.
+- Trailing hyphens (empty realm names in Forever) are stripped everywhere.
+- The version number is stored in the code, so the window title always
+  shows what's actually running. The .toc is only re-read on a full game
+  restart.
+- New commands: /bbw cleanup (merge duplicates now) and /bbw resetprofs
+  (wipe profession data and re-sync from the guild).
+
+==========================================================================
+v0.6.4
+==========================================================================
+- You are now matched to the guild roster by character GUID. Fixes split
+  data when the game reports only your first name.
+- Full sync on login (waits for the roster, then a second round a minute
+  later).
+- "Sync now" button in the title bar.
+- Ping answers are silent and only shown to the person who pinged.
+- Offline members' data is relayed to new logins within 2 minutes
+  (was 10).
+
+==========================================================================
+v0.6.3
+==========================================================================
+- Fixed: syncing was held back by a check that actually covers chat
+  posting, not addon sync messages ("Sent: 0, waiting in queue").
+- Fixed: names containing hyphens or spaces (Forever first + last names)
+  broke matching between players.
+
+==========================================================================
+v0.6.2
+==========================================================================
+- Added /bbw status (sync diagnostics) and /bbw ping (who's running the
+  addon, and which version).
+- Names arriving from other players are matched against your roster.
+
+==========================================================================
+v0.6.1
+==========================================================================
+- Slash command changed from /bw to /bbw. /borderwatch still works.
+
+==========================================================================
+v0.6.0
+==========================================================================
+- Guild Bank tab looks like the real vault: the same 98-slot grid in the
+  same order, tab icons and names, quality borders and stack counts.
+  Search fades out non-matching slots. "List view" for the old list.
+- Click any vault item to request it. Shift-click to link it.
+- New request window, plus "+ New request" on the Requests tab (shift-click
+  any item or type its name).
+- "Border Watch" button on Blizzard's guild window, plus an option to dock
+  Border Watch beside it (/bbw dock).
+
+==========================================================================
+v0.5.0
+==========================================================================
+- Fixed: the Guild Bank tab was empty because Midnight moved the
+  gold-formatting function.
+- Recruitment rebuilt Kinfolk-style: message cards with Post/Edit,
+  character counts and "edited by", a channel dropdown, and messages
+  shared among officers.
+- Professions rebuilt Kinfolk-style: stat tiles, "Shared with your guild"
+  panel, primary/secondary sections, recipe icons.
+- Themes: Blizzard and Dark (flat, ElvUI/Ellesmere style).
+
+==========================================================================
+v0.4.0
+==========================================================================
+- Day +/- no longer changes "Rank since". Days have their own correction.
+- Guild vault scans from more triggers. Added /bbw vault diagnostics.
+- Professions: "Recipes" expands a member's full recipe list, and "Open"
+  shows their real profession window.
+
+==========================================================================
+v0.3.0
+==========================================================================
+- Professions grouped by profession instead of by character.
+- Fixed: the Guild Master couldn't tick requirement checkboxes (officer
+  detection).
+- +/- buttons for officers on counted requirements.
+- Guild vault syncs tab by tab from whoever opens it.
+
+==========================================================================
+v0.2.0
+==========================================================================
+- Promotions tab: rank ladder from the guild rank sheet (Ranks.lua),
+  automatic day/event tracking, officer checkboxes for RP events and
+  votes, wanted rank, and event attendance logging.
+- Bank requests are limited to officers.
+
+==========================================================================
+v0.1.0
+==========================================================================
+- First version: profession sharing, guild bank tracking, item requests,
+  and recruitment messages with reminders.

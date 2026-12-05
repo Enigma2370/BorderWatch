@@ -1,0 +1,27 @@
+## Interface: 16001
+## Title: Border Watch
+## Notes: Lightweight guild tools: roster, professions, guild bank, recruitment and promotion tracking.
+## Author: Shaun & friends
+## Version: 0.9.7
+## OptionalDeps: totalRP3
+## SavedVariables: BorderWatchDB
+## IconTexture: Interface\Icons\INV_Misc_Bag_10
+## AddonCompartmentFunc: BorderWatch_OnAddonCompartmentClick
+
+Core.lua
+Theme.lua
+Notify.lua
+Ranks.lua
+Comm.lua
+Professions.lua
+Bank.lua
+Recruit.lua
+Promotions.lua
+Notes.lua
+Calendar.lua
+Cooldowns.lua
+Docs.lua
+TRP3.lua
+UI.lua
+Roster.lua
+Onboarding.lua
