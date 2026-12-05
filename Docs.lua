@@ -206,43 +206,8 @@ function D.ToPlain(text)
     return table.concat(out, "\n")
 end
 
--- Open Blizzard's guild window (to edit the MOTD / Guild Information there).
--- Switch Blizzard's guild window to its Guild Info page and, if asked, open
--- its own MOTD / Guild Information editor ("motd" or "info"). Uses the same
--- buttons a player would click; returns true if it got there.
-local function ShowGuildInfo(editType)
-    local cf = _G.CommunitiesFrame
-    if cf and cf:IsShown() then
-        local tab = cf.GuildInfoTab
-        if tab and tab:IsShown() then
-            tab:Click()
-        elseif cf.SetDisplayMode and _G.COMMUNITIES_FRAME_DISPLAY_MODES then
-            cf:SetDisplayMode(COMMUNITIES_FRAME_DISPLAY_MODES.GUILD_INFO)
-        else
-            return false
-        end
-        local info = cf.GuildDetailsFrame and cf.GuildDetailsFrame.Info
-        local btn = info and (editType == "motd" and info.EditMOTDButton or editType == "info" and info.EditDetailsButton)
-        local editor = _G.CommunitiesGuildTextEditFrame
-        if btn and btn:IsShown() and not (editor and editor:IsShown() and editor.type == editType) then
-            btn:Click()
-        end
-        return true
-    end
-    -- older guild window (Blizzard_GuildUI): Info is the last tab
-    local gf = _G.GuildFrame
-    if gf and gf:IsShown() then
-        local tab = _G.GuildFrameTab5
-        if tab and tab:IsShown() then tab:Click() end
-        if editType and _G.GuildTextEditFrame_Show then GuildTextEditFrame_Show(editType) end
-        return true
-    end
-    return false
-end
-
--- Open Blizzard's guild window. With a page ("motd", "info", or true for
--- just the Guild Info page) it also switches there; if that fails for any
--- reason the window is still open and a hint is printed.
+-- Open Blizzard's guild window (Roster's "Guild window" button, and the
+-- fallback for the Edit buttons when they can't be armed, e.g. in combat).
 function D.OpenGuildWindow(page)
     local gw = _G.CommunitiesFrame or _G.GuildFrame
     if not (gw and gw:IsShown()) then
@@ -252,14 +217,109 @@ function D.OpenGuildWindow(page)
             return
         end
     end
-    if not page then return end
-    -- give the window a moment to pick its own page first, then switch
-    C_Timer.After(0.1, function()
-        local ok, done = pcall(ShowGuildInfo, page ~= true and page or nil)
-        if not (ok and done) then
-            BW:Print("Open the Guild Info tab (scroll icon on the right of the guild window) to edit it.")
+    if page then
+        BW:Print("Open the Guild Info tab (scroll icon on the right of the guild window) to edit it.")
+    end
+end
+
+---------------------------------------------------------------------------
+-- Edit MotD / Edit Information: jump to Blizzard's Guild Info page and open
+-- its edit box. Addon code can't click Blizzard's guild tabs itself: the
+-- page switch redraws the communities list, which calls a protected function
+-- and gets blocked (ADDON_ACTION_BLOCKED SetAvatarTexture). So, like the
+-- recruitment Post button, a hidden secure macro button is laid over our
+-- Edit button and the click runs as if you'd done it yourself:
+--   /click GuildMicroButton           (only if the guild window is closed)
+--   /click BorderWatchGuildInfoTab    -> Blizzard's Guild Info tab
+--   /click BorderWatchGuildEditMOTD   -> Blizzard's Edit button (or ...Info)
+-- The two BorderWatch* buttons are secure "click" proxies pointing at
+-- Blizzard's buttons, which have no global names of their own.
+---------------------------------------------------------------------------
+local proxies, editOverlay
+
+local function Proxy(name)
+    local b = CreateFrame("Button", name, UIParent, "SecureActionButtonTemplate")
+    b:RegisterForClicks("AnyUp", "AnyDown")
+    b:SetAttribute("type", "click")
+    -- /click sends a key-up click; without this the button would ignore it
+    -- for anyone with "cast on key down" turned on (the default)
+    b:SetAttribute("useOnKeyDown", false)
+    b:Hide()
+    return b
+end
+
+-- Point the proxies at Blizzard's buttons. Returns true when all are set.
+local function ArmProxies()
+    if InCombatLockdown() then return false end
+    local cf = _G.CommunitiesFrame
+    local info = cf and cf.GuildDetailsFrame and cf.GuildDetailsFrame.Info
+    if not (cf and cf.GuildInfoTab and info and info.EditMOTDButton and info.EditDetailsButton) then return false end
+    if not proxies then
+        proxies = { tab = Proxy("BorderWatchGuildInfoTab"), motd = Proxy("BorderWatchGuildEditMOTD"), info = Proxy("BorderWatchGuildEditInfo") }
+    end
+    proxies.tab:SetAttribute("clickbutton", cf.GuildInfoTab)
+    proxies.motd:SetAttribute("clickbutton", info.EditMOTDButton)
+    proxies.info:SetAttribute("clickbutton", info.EditDetailsButton)
+    return true
+end
+
+BW:On("ADDON_LOADED", function(name)
+    if name == "Blizzard_Communities" then ArmProxies() end
+end)
+
+-- The macro for one click, given the window's state right now.
+function D.EditMacro(editType)
+    local lines = {}
+    local cf = _G.CommunitiesFrame
+    if not (cf and cf:IsShown()) then lines[#lines + 1] = "/click GuildMicroButton" end
+    lines[#lines + 1] = "/click BorderWatchGuildInfoTab"
+    local editor = _G.CommunitiesGuildTextEditFrame
+    if not (editor and editor:IsShown() and editor.type == editType) then
+        lines[#lines + 1] = editType == "motd" and "/click BorderWatchGuildEditMOTD" or "/click BorderWatchGuildEditInfo"
+    end
+    return table.concat(lines, "\n")
+end
+
+local function EditOverlay()
+    if editOverlay then return editOverlay end
+    local o = CreateFrame("Button", "BorderWatchGuildEditButton", UIParent, "SecureActionButtonTemplate")
+    o:RegisterForClicks("AnyUp", "AnyDown")
+    o:SetAttribute("type", "macro")
+    o:SetAttribute("macrotext", "")
+    o:Hide()
+    o:SetScript("OnLeave", function(self)
+        if self.visual then self.visual:UnlockHighlight() end
+        if not InCombatLockdown() then self:Hide() end
+    end)
+    -- re-arm after each click: the window may now be open (so no more
+    -- GuildMicroButton line, which would close it again)
+    o:SetScript("PostClick", function(self)
+        if InCombatLockdown() then return end
+        if self.visual and self.visual:IsVisible() and self.visual:IsMouseOver() then
+            self:SetAttribute("macrotext", D.EditMacro(self.editType))
         end
     end)
+    editOverlay = o
+    return o
+end
+
+-- Call from the visual Edit button's OnEnter ("motd" or "info"). If it
+-- can't be armed (combat, or the guild UI missing) the visual button's own
+-- OnClick still runs and opens the window with a hint.
+function D.AttachEdit(visual, editType)
+    if not visual or InCombatLockdown() or not visual:IsVisible() then return end
+    local loader = (C_AddOns and C_AddOns.LoadAddOn) or rawget(_G, "LoadAddOn")
+    if not _G.CommunitiesFrame and loader then pcall(loader, "Blizzard_Communities") end
+    if not (_G.GuildMicroButton and ArmProxies()) then return end
+    local o = EditOverlay()
+    o.visual, o.editType = visual, editType
+    o:SetAttribute("macrotext", D.EditMacro(editType))
+    o:ClearAllPoints()
+    o:SetAllPoints(visual)
+    o:SetFrameStrata(visual:GetFrameStrata())
+    o:SetFrameLevel((visual:GetFrameLevel() or 1) + 10)
+    o:Show()
+    visual:LockHighlight()
 end
 
 -- Blizzard's guild MOTD and info text
