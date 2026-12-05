@@ -283,6 +283,19 @@ function R:AttachPost(visual, id)
     visual:LockHighlight()
 end
 
+-- Take the macro button off a visual button that's being reused for
+-- something else (e.g. the notification turning into the anchor preview).
+function R:DetachPost(visual)
+    local o = overlay
+    if not o or (visual and o.visual ~= visual) then return end
+    if o.visual then o.visual:UnlockHighlight() end
+    o.plan, o.why, o.visual = nil, nil, nil
+    if not InCombatLockdown() then
+        o:SetAttribute("macrotext", "")
+        o:Hide()
+    end
+end
+
 -- Typed commands can't post (Blizzard blocks it), so point to the button.
 function R:Post()
     if not BW:IsOfficer() then
