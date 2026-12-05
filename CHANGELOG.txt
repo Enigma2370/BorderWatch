@@ -3,6 +3,19 @@ Guild addon for <Barrens Border Watch> on WoW Forever.
 Newest version first.
 
 ==========================================================================
+v0.9.10
+==========================================================================
+- Fixed: opening the guild window (J) with "Open beside the guild window"
+  on caused an ADDON_ACTION_BLOCKED error (BorderWatchFrame:ClearAllPoints).
+  Border Watch was anchored to Blizzard's guild window, a protected frame,
+  which made Border Watch protected too. It now sits at the same spot
+  without being attached to it, and docks a moment after the guild window
+  opens.
+- Fixed: the notification "Lock position" button could post a recruitment
+  ad. After a recruitment reminder, the reused button kept its "Post it"
+  hook.
+
+==========================================================================
 v0.9.9
 ==========================================================================
 - Home: Edit MotD and Edit Information now open Blizzard's own editor

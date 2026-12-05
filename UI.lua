@@ -2729,17 +2729,25 @@ local function RightEdge(gw)
     return edge, widest
 end
 
+-- Position beside the guild window. Our frame is anchored to UIParent at
+-- the guild window's screen position, never to the guild window itself:
+-- Blizzard's guild window is a protected frame, and anchoring to it made
+-- our window protected too, so moving it while the guild window opened
+-- (ShowUIPanel) was blocked (ADDON_ACTION_BLOCKED ClearAllPoints).
 function UI:Dock()
     local gw = GuildWindow()
     if not gw then return end
     self:Build()
-    local edge, widest = RightEdge(gw)
-    local scale = (self.frame:GetEffectiveScale() or 1)
-    local gwScale = (gw:GetEffectiveScale() or 1)
-    local extra = math.max(0, (widest - edge) * gwScale / scale)
-    self.frame:ClearAllPoints()
-    self.frame:SetPoint("TOPLEFT", gw, "TOPRIGHT", extra + 8, 0)
-    self.frame:Show()
+    local f = self.frame
+    if f:IsProtected() and InCombatLockdown() then return end
+    local _, widest = RightEdge(gw)
+    local gwScale = gw:GetEffectiveScale() or 1
+    local scale = f:GetEffectiveScale() or 1
+    local top = gw:GetTop()
+    if not (widest and top) then return end
+    f:ClearAllPoints()
+    f:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", widest * gwScale / scale + 8, top * gwScale / scale)
+    f:Show()
     self.docked = true
 end
 
@@ -2759,9 +2767,15 @@ local function HookGuildWindow(gw)
         if UI.frame and UI.frame:IsShown() then UI.frame:Hide() else UI:Dock() end
     end)
     gw.borderWatchButton = b
-    gw:HookScript("OnShow", function() if BW.db.dock then UI:Dock() end end)
+    -- Deferred a frame: these run inside Blizzard's secure ShowUIPanel /
+    -- HideUIPanel, and the guild window has its final position only after.
+    gw:HookScript("OnShow", function()
+        if BW.db.dock then C_Timer.After(0, function() if gw:IsShown() then UI:Dock() end end) end
+    end)
     gw:HookScript("OnHide", function()
-        if UI.docked and UI.frame and UI.frame:IsShown() then UI.frame:Hide() end
+        C_Timer.After(0, function()
+            if UI.docked and UI.frame and UI.frame:IsShown() then UI.frame:Hide() end
+        end)
     end)
 end
 
