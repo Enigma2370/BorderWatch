@@ -2734,7 +2734,7 @@ end
 -- Blizzard's guild window is a protected frame, and anchoring to it made
 -- our window protected too, so moving it while the guild window opened
 -- (ShowUIPanel) was blocked (ADDON_ACTION_BLOCKED ClearAllPoints).
-function UI:Dock()
+function UI:Dock(fromFollower)
     local gw = GuildWindow()
     if not gw then return end
     self:Build()
@@ -2749,6 +2749,45 @@ function UI:Dock()
     f:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", widest * gwScale / scale + 8, top * gwScale / scale)
     f:Show()
     self.docked = true
+    if not fromFollower then self:StartFollowing() end
+end
+
+-- Follow the guild window while docked. We can't attach to it (see Dock),
+-- so a small watcher checks its position and size a few times a second
+-- and moves Border Watch along when it changes: dragged, resized
+-- (minimise / maximise), rescaled, or shifted by Blizzard's panel layout
+-- when other windows open. It only runs while docked and both are shown.
+local follower
+local function GuildWindowKey(gw)
+    local l, t, r = gw:GetLeft(), gw:GetTop(), gw:GetRight()
+    if not (l and t and r) then return nil end
+    local _, widest = RightEdge(gw)
+    return string.format("%.1f:%.1f:%.1f:%.1f:%.3f:%.3f", l, t, r, widest or r,
+        gw:GetEffectiveScale() or 1, UI.frame and UI.frame:GetEffectiveScale() or 1)
+end
+
+function UI:StartFollowing()
+    if not follower then
+        follower = CreateFrame("Frame")
+        local elapsed = 0
+        follower:SetScript("OnUpdate", function(self, dt)
+            elapsed = elapsed + dt
+            if elapsed < 0.1 then return end
+            elapsed = 0
+            local gw = GuildWindow()
+            if not (UI.docked and gw and gw:IsShown() and UI.frame and UI.frame:IsShown()) then
+                self:Hide()
+                return
+            end
+            local key = GuildWindowKey(gw)
+            if key and key ~= self.key then
+                self.key = key
+                UI:Dock(true)
+            end
+        end)
+    end
+    follower.key = nil
+    follower:Show()
 end
 
 function UI:SetDock(on)

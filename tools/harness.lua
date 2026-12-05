@@ -322,6 +322,21 @@ run("Dock: clears side tabs on the guild window", function()
   BW.UI:Dock(); check(BW.UI.docked==true)
   check(anchoredTo == UIParent, "docked frame anchored to the guild window (makes it protected)")
   f.SetPoint = oldSP
+  -- follows the guild window when it moves, stops when undocked
+  local moves = 0
+  local oldDock = BW.UI.Dock
+  BW.UI.Dock = function(self, ff) moves = moves + 1; return oldDock(self, ff) end
+  local fol
+  for _, fr in ipairs(frames) do if fr._scripts and fr._scripts.OnUpdate and fr ~= f and fr._kind == "Frame" and fr._shown then fol = fr end end
+  check(fol, "no follower running")
+  BW.UI.frame._shown = true
+  fol._scripts.OnUpdate(fol, 0.2); local first = moves
+  fol._scripts.OnUpdate(fol, 0.2); check(moves == first, "moved without a change")
+  gw.GetTop = function() return 650 end
+  fol._scripts.OnUpdate(fol, 0.2); check(moves == first + 1, "didn't follow the guild window")
+  BW.UI.docked = false
+  fol._scripts.OnUpdate(fol, 0.2); check(fol._shown == false, "follower still running after undock")
+  BW.UI.Dock = oldDock
   CommunitiesFrame = nil
 end)
 
