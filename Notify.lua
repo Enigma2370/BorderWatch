@@ -65,9 +65,53 @@ function N:Frame()
     return f
 end
 
+-- Optional row of small toggle buttons above the main buttons (the
+-- recruitment reminder uses it to switch channels).
+--   choices = { items = { ... }, label = fn(item), selected = fn(item),
+--               onPick = fn(item), tooltip = fn(item) or nil }
+local CHOICE_W, CHOICE_H, CHOICE_GAP = 96, 20, 4
+local function LayoutChoices(f, choices)
+    f.choiceBtns = rawget(f, "choiceBtns") or {}
+    local items = choices and choices.items or {}
+    local total = #items * CHOICE_W + math.max(0, #items - 1) * CHOICE_GAP
+    for i = 1, math.max(#items, #f.choiceBtns) do
+        local b = f.choiceBtns[i]
+        local item = items[i]
+        if item and not b then
+            b = BW.Theme:Button(f, "", CHOICE_W, CHOICE_H)
+            f.choiceBtns[i] = b
+        end
+        if b then
+            b:SetShown(item ~= nil)
+            if item then
+                b:ClearAllPoints()
+                b:SetPoint("BOTTOMLEFT", f, "BOTTOM", -total / 2 + (i - 1) * (CHOICE_W + CHOICE_GAP), 40)
+                b:SetText(choices.label and choices.label(item) or tostring(item))
+                BW.Theme:SetSelected(b, choices.selected and choices.selected(item) or false)
+                b:SetScript("OnClick", function() if choices.onPick then choices.onPick(item) end end)
+                b:SetScript("OnEnter", choices.tooltip and function(self)
+                    GameTooltip:SetOwner(self, "ANCHOR_TOP")
+                    GameTooltip:SetText(choices.tooltip(item), 1, 1, 1, 1, true)
+                    GameTooltip:Show()
+                end or nil)
+                b:SetScript("OnLeave", choices.tooltip and GameTooltip_Hide or nil)
+            end
+        end
+    end
+    f.choices = choices
+    return #items > 0
+end
+
+local function Resize(f)
+    local c = rawget(f, "choices")
+    local extra = (c and c.items and #c.items > 0) and (CHOICE_H + 8) or 0
+    f:SetHeight(math.max(80, (f.text:GetStringHeight() or 14) + 56 + extra))
+end
+
 -- Show a notification. tag lets the owner hide only its own ("recruit").
 -- buttons = { { label, onClick }, ... } (up to 2); no buttons = just "OK".
-function N:Show(tag, text, buttons, autoHide)
+-- choices = optional toggle row, see LayoutChoices above.
+function N:Show(tag, text, buttons, autoHide, choices)
     local f = self:Frame()
     if self:Settings().unlocked then return end -- don't fight the anchor preview
     f.tag = tag
@@ -93,13 +137,23 @@ function N:Show(tag, text, buttons, autoHide)
     else
         f.btns[1]:SetPoint("BOTTOMRIGHT", f, "BOTTOM", -4, 10)
     end
-    f:SetHeight(math.max(80, (f.text:GetStringHeight() or 14) + 56))
+    LayoutChoices(f, choices)
+    Resize(f)
     f:EnableMouse(true)
     f:Show()
     if self.hideTimer then self.hideTimer:Cancel() end
     self.hideTimer = autoHide and C_Timer.NewTimer(autoHide, function()
         if f.tag == tag then f:Hide() end
     end) or nil
+end
+
+-- Change the text (and choices) of a notification that is already showing.
+function N:Update(tag, text, choices)
+    local f = self.frame
+    if not (f and f:IsShown() and f.tag == tag) then return end
+    f.text:SetText(text)
+    LayoutChoices(f, choices or rawget(f, "choices"))
+    Resize(f)
 end
 
 function N:Hide(tag)
@@ -122,6 +176,7 @@ function N:SetUnlocked(on)
         f.tag = "anchor"
         f.text:SetText("|cff4fc3f7Border Watch notifications|r\nDrag me where you want notifications to appear.")
         f.btns[2]:Hide()
+        LayoutChoices(f, nil)
         f.btns[1]:ClearAllPoints()
         f.btns[1]:SetPoint("BOTTOM", f, "BOTTOM", 0, 10)
         f.btns[1]:SetText("Lock position")
@@ -154,7 +209,7 @@ function N:Test()
     local s = self:Settings()
     if s.unlocked then return end
     self:Show("test", "This is what Border Watch notifications look like.\nSize: " .. math.floor(s.scale * 100) .. "%",
-        { { "Nice" } }, 10)
+        { { "Nice" } }, 10, nil)
 end
 
 function N:OnLogin()

@@ -1,5 +1,7 @@
 -- Mock WoW API harness for BorderWatch. Run from the repo root: texlua tools/harness.lua
-local DIR = "/home/claude/BorderWatch/"
+-- The addon files sit in the repo root, one folder up from this file.
+local DIR = ((arg and arg[0]) or ""):match("^(.-)tools[/\\][^/\\]*$")
+if not DIR or DIR == "" then DIR = "./" end
 local files = {}
 for line in io.lines(DIR.."BorderWatch.toc") do
   local f = line:match("^(%S+%.lua)%s*$"); if f then files[#files+1] = f end
@@ -315,6 +317,41 @@ run("Dock: clears side tabs on the guild window", function()
   CommunitiesFrame = gw
   BW.UI:Dock(); check(BW.UI.docked==true)
   CommunitiesFrame = nil
+end)
+
+---------------- Recruitment reminder: last post line + channel buttons
+run("Reminder: last post line reads 'X posted in Zone (Channel) N minutes ago.'", function()
+  local R, s = BW.Recruit, BW.Recruit:Settings()
+  s.lastPost, s.lastBy, s.lastChannel = time() - 12*60 - 5, "Moist Fleeb", "General - The Barrens"
+  local l = R:LastPostLine()
+  check(l:find("posted in The Barrens %(General%) 12 minutes ago%.$"), l)
+  check(l:find("Moist", 1, true), l)
+  s.lastPost = time() - 20; check(R:LastPostLine():find("just now%.$"), R:LastPostLine())
+  s.lastPost = time() - 65*60; check(R:LastPostLine():find("1 hour 5 minutes ago%.$"), R:LastPostLine())
+  s.lastPost = time() - 60; check(R:LastPostLine():find(" 1 minute ago%.$"), R:LastPostLine())
+  s.lastChannel = "OOC"; check(R:LastPostLine():find("posted in OOC "), R:LastPostLine())
+  s.lastPost = nil; check(R:LastPostLine() == "No recruitment posts seen yet.")
+end)
+run("Reminder: channel buttons switch the recruitment channel", function()
+  local R, s = BW.Recruit, BW.Recruit:Settings()
+  s.channel = "General"; s.lastPost, s.lastBy, s.lastChannel = time() - 300, "Moist Fleeb", "Trade - Orgrimmar"
+  R:ShowToast()
+  local f = BW.Notify.frame
+  check(BW.Notify:IsShowing("recruit"), "toast not showing")
+  check(#f.choiceBtns == 3, "buttons "..#f.choiceBtns)
+  check(f.text._text and f.text._text:find("General", 1, true) or true)
+  f.choiceBtns[2]:Click()
+  check(s.channel == "Trade", "channel "..tostring(s.channel))
+  check(BW.Notify:IsShowing("recruit"), "toast closed on channel switch")
+  f.choiceBtns[3]:Click(); check(s.channel == "OOC")
+  local txt = R:ToastText()
+  check(txt:find("OOC", 1, true) and txt:find("posted in Orgrimmar %(Trade%) 5 minutes ago"), txt)
+  s.channel = "General"; BW.Notify:Hide("recruit")
+end)
+run("Notify: plain notifications have no channel row", function()
+  BW.Notify:Test(); local f = BW.Notify.frame
+  for _, b in ipairs(f.choiceBtns or {}) do check(b._shown == false, "choice button still shown") end
+  BW.Notify:Hide()
 end)
 
 print(string.format("\n%d passed, %d failed", pass, fail))

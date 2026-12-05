@@ -120,7 +120,11 @@ def release(how):
         print("Release stopped. VERSION/Core/toc were bumped; fix the problem and run again with", nv)
         sys.exit(1)
     sh("git", "add", "-A")
-    sh("git", "commit", "-m", f"Release v{nv}")
+    msg = f"Release v{nv}"
+    trailer = os.environ.get("BW_COMMIT_TRAILER", "").strip()
+    if trailer:
+        msg += "\n\n" + trailer
+    sh("git", "commit", "-m", msg)
     sh("git", "tag", "-a", f"v{nv}", "-m", f"v{nv}")
     path = build_zip(nv)
     print("built", path)

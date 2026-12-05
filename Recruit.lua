@@ -350,17 +350,96 @@ function R:HideToast()
     BW.Notify:Hide("recruit")
 end
 
+-- "12 minutes", "1 minute", "2 hours 5 minutes"
+local function Minutes(sec)
+    local m = math.floor(math.max(0, sec) / 60)
+    if m < 1 then return nil end
+    local h = math.floor(m / 60)
+    m = m % 60
+    local function Unit(v, word) return v .. " " .. word .. (v == 1 and "" or "s") end
+    if h == 0 then return Unit(m, "minute") end
+    return Unit(h, "hour") .. (m > 0 and (" " .. Unit(m, "minute")) or "")
+end
+
+-- Channel keys look like "General - The Barrens" or "OOC".
+local function SplitKey(key)
+    local ch, zone = tostring(key or ""):match("^(.-) %- (.+)$")
+    return ch or key, zone
+end
+
+-- "Moist Fleeb posted in The Barrens (General) 12 minutes ago."
+function R:LastPostLine()
+    local s = self:Settings()
+    if not s.lastPost or s.lastPost == 0 then return "No recruitment posts seen yet." end
+    local ch, zone = SplitKey(s.lastChannel)
+    local where
+    if zone then
+        where = zone .. " (" .. ch .. ")"
+    elseif ch and ch ~= "" then
+        where = ch
+    else
+        where = "chat"
+    end
+    local who = s.lastBy and BW:Short(s.lastBy) or "Someone"
+    local ago = Minutes(time() - s.lastPost)
+    return string.format("%s posted in %s %s.", who, where, ago and (ago .. " ago") or "just now")
+end
+
+function R:ToastText()
+    local s = self:Settings()
+    local line = "Time for a recruitment post in |cffffd100" .. tostring(s.channel) .. "|r"
+    local wait = self:CooldownLeft(self:ChannelKey())
+    if wait > 0 then
+        line = line .. string.format("\n|cffff8040%s is on cooldown for %d:%02d.|r", s.channel, wait / 60, wait % 60)
+    elseif not R.SPECIAL[s.channel] and not self.FindChannel(s.channel) then
+        line = line .. "\n|cffff8040You're not in " .. tostring(s.channel) .. ".|r"
+    end
+    return line .. "\n|cffaaaaaa" .. self:LastPostLine() .. "|r"
+end
+
+-- The channel row on the reminder. Picking one changes the Recruitment
+-- channel (same setting as the dropdown on the Recruitment tab).
+function R:ToastChoices()
+    return {
+        items = R.ChannelChoices(),
+        selected = function(name) return R:Settings().channel == name end,
+        label = function(name)
+            local wait = R:CooldownLeft(R:ChannelKey(name))
+            if wait > 0 then return string.format("%s %d:%02d", name, wait / 60, wait % 60) end
+            return name
+        end,
+        tooltip = function(name)
+            local wait = R:CooldownLeft(R:ChannelKey(name))
+            if not R.SPECIAL[name] and not R.FindChannel(name) then return "You're not in " .. name .. "." end
+            if wait > 0 then return string.format("%s is on cooldown for %d:%02d.", name, wait / 60, wait % 60) end
+            return "Post in " .. name .. "."
+        end,
+        onPick = function(name)
+            R:Settings().channel = name
+            BW:Fire("RECRUIT_CHANGED") -- also refreshes the reminder
+        end,
+    }
+end
+
 function R:ShowToast()
-    BW.Notify:Show("recruit", "Time for a recruitment post in |cffffd100" .. tostring(self:Settings().channel) .. "|r", {
+    BW.Notify:Show("recruit", self:ToastText(), {
         { "Post it", nil, attach = function(btn) R:AttachPost(btn) end },
         { "Not now", function() R:Settings().snoozed = time() end },
-    })
+    }, nil, self:ToastChoices())
+end
+
+-- Keep the "X minutes ago" and cooldowns current while the reminder is up.
+function R:RefreshToast()
+    if BW.Notify:IsShowing("recruit") then
+        BW.Notify:Update("recruit", self:ToastText(), self:ToastChoices())
+    end
 end
 
 local function CheckReminder()
     local s = R:Settings()
     if not s.remind or not IsInGuild() or not BW:IsOfficer() or InCombatLockdown() or IsInInstance() then return end
     if #R:Messages() == 0 then return end
+    if BW.Notify:IsShowing("recruit") then R:RefreshToast() return end
     local wait = math.max(5, tonumber(s.interval) or 20) * 60
     local now = time()
     if now - (s.lastPost or 0) >= wait and now - (s.snoozed or 0) >= wait then
@@ -370,4 +449,7 @@ end
 
 function R:OnLogin()
     C_Timer.NewTicker(30, CheckReminder)
+    -- countdowns on the reminder's channel buttons
+    C_Timer.NewTicker(5, function() R:RefreshToast() end)
+    BW:Listen("RECRUIT_CHANGED", function() R:RefreshToast() end)
 end
