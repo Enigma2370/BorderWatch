@@ -3,6 +3,16 @@ Guild addon for <Barrens Border Watch> on WoW Forever.
 Newest version first.
 
 ==========================================================================
+v0.9.11
+==========================================================================
+- Guild window docking follows the guild window again. While docked,
+  Border Watch moves with it when it is dragged, minimised or maximised,
+  rescaled, or shifted by Blizzard's panel layout when other windows open.
+  It still isn't attached to the guild window, so the ADDON_ACTION_BLOCKED
+  error fixed in v0.9.10 stays fixed. Dragging Border Watch away undocks
+  it; the Border Watch button on the guild window docks it again.
+
+==========================================================================
 v0.9.10
 ==========================================================================
 - Fixed: opening the guild window (J) with "Open beside the guild window"
