@@ -354,23 +354,27 @@ run("Notify: plain notifications have no channel row", function()
   BW.Notify:Hide()
 end)
 
-run("Edit MotD / Edit Information open Blizzard's Guild Info page and editor", function()
-  local cf = Stub(); cf._shown = true
+run("Edit MotD / Edit Information: secure macro, never clicks Blizzard buttons from addon code", function()
+  local D = BW.Docs
+  local cf = Stub(); cf._shown = false
   local clicked = {}
   local function Btn(name) local b = Stub(); b._shown = true; b:SetScript("OnClick", function() clicked[#clicked+1] = name end); return b end
   cf.GuildInfoTab = Btn("tab")
   cf.GuildDetailsFrame = { Info = { EditMOTDButton = Btn("motd"), EditDetailsButton = Btn("info") } }
-  _G.CommunitiesFrame = cf
+  _G.CommunitiesFrame = cf; _G.GuildMicroButton = Btn("micro")
+  check(D.EditMacro("motd") == "/click GuildMicroButton\n/click BorderWatchGuildInfoTab\n/click BorderWatchGuildEditMOTD", D.EditMacro("motd"))
+  cf._shown = true
+  check(D.EditMacro("info") == "/click BorderWatchGuildInfoTab\n/click BorderWatchGuildEditInfo", D.EditMacro("info"))
+  local ed = Stub(); ed._shown = true; ed.type = "info"; _G.CommunitiesGuildTextEditFrame = ed
+  check(D.EditMacro("info") == "/click BorderWatchGuildInfoTab", D.EditMacro("info"))
+  _G.CommunitiesGuildTextEditFrame = nil
+  local visual = Stub(); visual._shown = true
+  D.AttachEdit(visual, "motd")
+  check(_G.BorderWatchGuildEditButton and _G.BorderWatchGuildEditButton._shown, "overlay not shown")
+  check(_G.BorderWatchGuildInfoTab and _G.BorderWatchGuildEditMOTD and _G.BorderWatchGuildEditInfo, "proxies missing")
   BW.Docs.OpenGuildWindow("motd")
-  check(clicked[1] == "tab" and clicked[2] == "motd", table.concat(clicked, ","))
-  clicked = {}; BW.Docs.OpenGuildWindow("info")
-  check(clicked[1] == "tab" and clicked[2] == "info", table.concat(clicked, ","))
-  clicked = {}; BW.Docs.OpenGuildWindow()
-  check(#clicked == 0, "plain open switched pages")
-  cf.GuildDetailsFrame.Info.EditMOTDButton._shown = false -- not allowed to edit
-  clicked = {}; BW.Docs.OpenGuildWindow("motd")
-  check(clicked[1] == "tab" and #clicked == 1, table.concat(clicked, ","))
-  _G.CommunitiesFrame = nil
+  check(#clicked == 0, "addon code clicked: "..table.concat(clicked, ","))
+  _G.CommunitiesFrame = nil; _G.GuildMicroButton = nil
 end)
 
 print(string.format("\n%d passed, %d failed", pass, fail))
