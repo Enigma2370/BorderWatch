@@ -377,6 +377,22 @@ run("Edit MotD / Edit Information: secure macro, never clicks Blizzard buttons f
   _G.CommunitiesFrame = nil; _G.GuildMicroButton = nil
 end)
 
+run("Notify: Lock position never keeps the recruitment Post macro", function()
+  local R, N = BW.Recruit, BW.Notify
+  R:ShowToast()
+  local f = N.frame
+  local post
+  for _, b in ipairs(f.btns) do if b._shown and b._scripts and b._scripts.OnEnter then post = b end end
+  check(post, "no Post it button with a hover hook")
+  post._shown = true; post._scripts.OnEnter(post)
+  local o = _G.BorderWatchPostButton
+  check(o and o._shown, "overlay not attached")
+  N:SetUnlocked(true)
+  check(not o._shown, "macro button still over the notification")
+  for _, b in ipairs(f.btns) do check(not (b._scripts and b._scripts.OnEnter), "hover hook left on a button") end
+  N:SetUnlocked(false)
+end)
+
 print(string.format("\n%d passed, %d failed", pass, fail))
 for _, m in ipairs(chat) do if m:find("rror") then print("CHAT:", m) end end
 os.exit(fail==0 and 0 or 1)
