@@ -315,7 +315,13 @@ run("Dock: clears side tabs on the guild window", function()
   local tab = Stub(); tab._shown=true; tab.GetRight=function() return 1230 end; tab.GetChildren=function() return end
   local gw = Stub(); gw._shown=true; gw.GetRight=function() return 1180 end; gw.GetChildren=function() return tab end
   CommunitiesFrame = gw
+  local anchoredTo
+  local f = BW.UI.frame; local oldSP = f.SetPoint
+  f.SetPoint = function(self, p, rel, ...) anchoredTo = rel end
+  gw.GetTop = function() return 700 end; gw.GetEffectiveScale = function() return 1 end
   BW.UI:Dock(); check(BW.UI.docked==true)
+  check(anchoredTo == UIParent, "docked frame anchored to the guild window (makes it protected)")
+  f.SetPoint = oldSP
   CommunitiesFrame = nil
 end)
 
