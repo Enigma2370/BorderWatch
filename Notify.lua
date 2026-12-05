@@ -128,6 +128,7 @@ function N:Show(tag, text, buttons, autoHide, choices)
             end)
             -- e.g. "Post it": a macro button gets laid over this one on hover
             b:SetScript("OnEnter", spec.attach and function(self) spec.attach(self) end or nil)
+            if not spec.attach and BW.Recruit and BW.Recruit.DetachPost then BW.Recruit:DetachPost(b) end
         end
     end
     -- a single button sits in the middle
@@ -181,6 +182,13 @@ function N:SetUnlocked(on)
         f.btns[1]:SetPoint("BOTTOM", f, "BOTTOM", 0, 10)
         f.btns[1]:SetText("Lock position")
         f.btns[1]:SetShown(true)
+        -- the button may still carry the recruitment "Post it" hover hook
+        -- (and the macro button laid over it): drop both, or clicking
+        -- "Lock position" would post an ad
+        for _, b in ipairs(f.btns) do
+            b:SetScript("OnEnter", nil)
+            if BW.Recruit and BW.Recruit.DetachPost then BW.Recruit:DetachPost(b) end
+        end
         f.btns[1]:SetScript("OnClick", function()
             N:SetUnlocked(false)
             BW:Fire("SETTINGS_CHANGED")
