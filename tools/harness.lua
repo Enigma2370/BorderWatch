@@ -1,5 +1,8 @@
 -- Mock WoW API harness for BorderWatch. Run from the repo root: texlua tools/harness.lua
-local DIR = "/home/claude/BorderWatch/"
+-- The addon files live in the repo root, one folder up from this script.
+-- (Was hardcoded to one machine's path, so on any other machine it either
+-- failed or quietly tested whatever old copy sat at that path.)
+local DIR = ((arg and arg[0] or ""):match("^(.*)[/\\]tools[/\\][^/\\]*$") or ".") .. "/"
 local files = {}
 for line in io.lines(DIR.."BorderWatch.toc") do
   local f = line:match("^(%S+%.lua)%s*$"); if f then files[#files+1] = f end
