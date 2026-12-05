@@ -4,7 +4,7 @@ _G.BorderWatch = BW
 
 -- Kept in the code (not just the .toc) because WoW only re-reads .toc files
 -- on a full game restart, so the .toc version can be stale after a /reload.
-BW.version = "0.9.8"
+BW.version = "0.9.9"
 BW.modules = {}
 BW.roster = {}
 
