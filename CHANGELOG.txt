@@ -3,6 +3,15 @@ Guild addon for <Barrens Border Watch> on WoW Forever.
 Newest version first.
 
 ==========================================================================
+v0.9.7
+==========================================================================
+- Fixed: picking Trade in Recruitment posted to Trade (Local) instead.
+  Channel lookup matched any channel that merely started with "Trade";
+  it now matches the exact name (or the name plus " - <zone>").
+- Recruitment channel list trimmed to General, Trade and OOC. A saved
+  choice outside those (TradeLocal, Say, Yell, ...) resets to General.
+
+==========================================================================
 v0.9.2
 ==========================================================================
 - Version numbering is back on 0.9.x. The previous build was labelled

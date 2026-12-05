@@ -19,7 +19,7 @@ local PRESETS = {
 
 function R:Settings()
     local s = BW.db.recruit
-    s.channel = s.channel or "General"
+    if not R.IsAllowed(s.channel) then s.channel = "General" end
     s.posts = s.posts or {} -- [channel] = { t, by }, for per-channel cooldowns
     for k, p in pairs(s.posts) do
         if time() - (p.t or 0) > 86400 then s.posts[k] = nil end
@@ -126,25 +126,23 @@ end)
 ---------------------------------------------------------------------------
 R.SPECIAL = { Say = "SAY", Yell = "YELL" }
 
--- Channels you're in right now, by short name ("General", "Trade", ...).
+-- The channels recruitment can post in. Kept short on purpose.
+R.ALLOWED = { "General", "Trade", "OOC" }
+
+function R.IsAllowed(name)
+    for _, n in ipairs(R.ALLOWED) do if n == name then return true end end
+    return false
+end
+
 function R.ChannelChoices()
-    local out, seen = {}, {}
-    local list = { GetChannelList() }
-    for i = 1, #list, 3 do
-        local name, disabled = list[i + 1], list[i + 2]
-        if type(name) == "string" and not disabled then
-            name = name:gsub(" %- .*$", "")
-            if not seen[name] then
-                seen[name] = true
-                out[#out + 1] = name
-            end
-        end
-    end
-    out[#out + 1] = "Say"
-    out[#out + 1] = "Yell"
+    local out = {}
+    for i, n in ipairs(R.ALLOWED) do out[i] = n end
     return out
 end
 
+-- Channel number for a short name. Matches the whole name, or the name
+-- followed by " - <zone>", so "Trade" never matches "TradeLocal" (or
+-- "Trade (Local)") just because it starts with the same letters.
 function R.FindChannel(want)
     want = tostring(want or "")
     local n = tonumber(want)
@@ -155,8 +153,11 @@ function R.FindChannel(want)
     want = want:lower()
     local list = { GetChannelList() }
     for i = 1, #list, 3 do
-        local id, name = list[i], list[i + 1]
-        if type(name) == "string" and name:lower():find(want, 1, true) == 1 then return id end
+        local id, name, disabled = list[i], list[i + 1], list[i + 2]
+        if type(name) == "string" and not disabled then
+            local l = name:lower()
+            if l == want or l:sub(1, #want + 3) == want .. " - " then return id end
+        end
     end
 end
 
