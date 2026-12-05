@@ -3,6 +3,20 @@ Guild addon for <Barrens Border Watch> on WoW Forever.
 Newest version first.
 
 ==========================================================================
+v0.9.8
+==========================================================================
+- Recruitment reminder: shows who posted last, where and when, e.g.
+  "Moist posted in The Barrens (General) 12 minutes ago." It updates while
+  the reminder is up.
+- Recruitment reminder: General / Trade / OOC buttons to switch channel
+  right from the popup (same setting as the Recruitment tab dropdown).
+  Each shows its cooldown countdown, and the reminder warns when the
+  chosen channel is on cooldown or you haven't joined it.
+- Developer tests: tools/harness.lua now loads the addon from the folder
+  it lives in. It used to read a fixed path, so on another machine it
+  could test an old copy of the addon and report false failures.
+
+==========================================================================
 v0.9.7
 ==========================================================================
 - Fixed: picking Trade in Recruitment posted to Trade (Local) instead.
