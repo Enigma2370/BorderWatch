@@ -354,6 +354,25 @@ run("Notify: plain notifications have no channel row", function()
   BW.Notify:Hide()
 end)
 
+run("Edit MotD / Edit Information open Blizzard's Guild Info page and editor", function()
+  local cf = Stub(); cf._shown = true
+  local clicked = {}
+  local function Btn(name) local b = Stub(); b._shown = true; b:SetScript("OnClick", function() clicked[#clicked+1] = name end); return b end
+  cf.GuildInfoTab = Btn("tab")
+  cf.GuildDetailsFrame = { Info = { EditMOTDButton = Btn("motd"), EditDetailsButton = Btn("info") } }
+  _G.CommunitiesFrame = cf
+  BW.Docs.OpenGuildWindow("motd")
+  check(clicked[1] == "tab" and clicked[2] == "motd", table.concat(clicked, ","))
+  clicked = {}; BW.Docs.OpenGuildWindow("info")
+  check(clicked[1] == "tab" and clicked[2] == "info", table.concat(clicked, ","))
+  clicked = {}; BW.Docs.OpenGuildWindow()
+  check(#clicked == 0, "plain open switched pages")
+  cf.GuildDetailsFrame.Info.EditMOTDButton._shown = false -- not allowed to edit
+  clicked = {}; BW.Docs.OpenGuildWindow("motd")
+  check(clicked[1] == "tab" and #clicked == 1, table.concat(clicked, ","))
+  _G.CommunitiesFrame = nil
+end)
+
 print(string.format("\n%d passed, %d failed", pass, fail))
 for _, m in ipairs(chat) do if m:find("rror") then print("CHAT:", m) end end
 os.exit(fail==0 and 0 or 1)

@@ -207,13 +207,59 @@ function D.ToPlain(text)
 end
 
 -- Open Blizzard's guild window (to edit the MOTD / Guild Information there).
-function D.OpenGuildWindow()
-    local fn = rawget(_G, "ToggleGuildFrame") or rawget(_G, "ToggleCommunitiesFrame")
-    local gw = _G.CommunitiesFrame or _G.GuildFrame
-    if gw and gw:IsShown() then return end
-    if not fn or not pcall(fn) then
-        BW:Print("Press J to open the guild window.")
+-- Switch Blizzard's guild window to its Guild Info page and, if asked, open
+-- its own MOTD / Guild Information editor ("motd" or "info"). Uses the same
+-- buttons a player would click; returns true if it got there.
+local function ShowGuildInfo(editType)
+    local cf = _G.CommunitiesFrame
+    if cf and cf:IsShown() then
+        local tab = cf.GuildInfoTab
+        if tab and tab:IsShown() then
+            tab:Click()
+        elseif cf.SetDisplayMode and _G.COMMUNITIES_FRAME_DISPLAY_MODES then
+            cf:SetDisplayMode(COMMUNITIES_FRAME_DISPLAY_MODES.GUILD_INFO)
+        else
+            return false
+        end
+        local info = cf.GuildDetailsFrame and cf.GuildDetailsFrame.Info
+        local btn = info and (editType == "motd" and info.EditMOTDButton or editType == "info" and info.EditDetailsButton)
+        local editor = _G.CommunitiesGuildTextEditFrame
+        if btn and btn:IsShown() and not (editor and editor:IsShown() and editor.type == editType) then
+            btn:Click()
+        end
+        return true
     end
+    -- older guild window (Blizzard_GuildUI): Info is the last tab
+    local gf = _G.GuildFrame
+    if gf and gf:IsShown() then
+        local tab = _G.GuildFrameTab5
+        if tab and tab:IsShown() then tab:Click() end
+        if editType and _G.GuildTextEditFrame_Show then GuildTextEditFrame_Show(editType) end
+        return true
+    end
+    return false
+end
+
+-- Open Blizzard's guild window. With a page ("motd", "info", or true for
+-- just the Guild Info page) it also switches there; if that fails for any
+-- reason the window is still open and a hint is printed.
+function D.OpenGuildWindow(page)
+    local gw = _G.CommunitiesFrame or _G.GuildFrame
+    if not (gw and gw:IsShown()) then
+        local fn = rawget(_G, "ToggleGuildFrame") or rawget(_G, "ToggleCommunitiesFrame")
+        if not fn or not pcall(fn) then
+            BW:Print("Press J to open the guild window.")
+            return
+        end
+    end
+    if not page then return end
+    -- give the window a moment to pick its own page first, then switch
+    C_Timer.After(0.1, function()
+        local ok, done = pcall(ShowGuildInfo, page ~= true and page or nil)
+        if not (ok and done) then
+            BW:Print("Open the Guild Info tab (scroll icon on the right of the guild window) to edit it.")
+        end
+    end)
 end
 
 -- Blizzard's guild MOTD and info text
