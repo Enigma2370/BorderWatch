@@ -3,6 +3,16 @@ Guild addon for <Barrens Border Watch> on WoW Forever.
 Newest version first.
 
 ==========================================================================
+v0.9.9
+==========================================================================
+- Home: Edit MotD and Edit Information now open Blizzard's own editor
+  directly (the guild window's Guild Info page with its edit box), instead
+  of just opening the guild window with a hint. They use a secure click
+  like the recruitment Post button, so they don't trigger an
+  "ADDON_ACTION_BLOCKED" error. In combat, or if the guild window isn't
+  available, they open the guild window and print a hint.
+
+==========================================================================
 v0.9.8
 ==========================================================================
 - Recruitment reminder: shows who posted last, where and when, e.g.
