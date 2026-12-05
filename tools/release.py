@@ -21,7 +21,7 @@ import os, re, shutil, subprocess, sys, zipfile
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 os.chdir(ROOT)
 OUT = os.environ.get("BW_OUT", "/mnt/user-data/outputs")
-DOCS = ["README.md", "CHANGELOG.txt", "BorderWatch.toc"]
+DOCS = ["README.md", "CHANGELOG.txt", "BorderWatch.toc"]  # shipped with the addon (CONTRIBUTING.md is repo-only)
 
 def sh(*a, check=True, capture=True):
     r = subprocess.run(a, capture_output=capture, text=True)
