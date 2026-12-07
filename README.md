@@ -24,6 +24,8 @@ Everyone in the guild needs the addon for syncing to work. What the addon does i
 | `tools/release.py` | Checks and releases (see below) |
 | `tools/harness.lua` | Mock game client the tests run against |
 | `CONTRIBUTING.md` | How we work together: branches, pull requests, releases |
+| `CLAUDE.md` | Working rules for Claude sessions on this repo |
+| `.github/workflows/release.yml` | Publishes the GitHub release when a new version reaches `main` |
 
 ## Version control (for developers)
 Every shipped version is a commit plus a tag (`v0.9.0`, `v0.9.1`, ...).
@@ -32,3 +34,4 @@ Every shipped version is a commit plus a tag (`v0.9.0`, `v0.9.1`, ...).
 - `python3 tools/release.py check` runs the Lua syntax check, the .toc and version consistency checks and the mock-client tests. It needs `texluac` and `texlua` (Lua tools that come with TeX Live).
 - `python3 tools/release.py patch` (or `minor`, or an explicit `X.Y.Z`) cuts a release. Write the new `vX.Y.Z` section at the top of `BorderWatch/CHANGELOG.txt` first. The tool bumps the version everywhere, runs every check, commits, tags, and builds `dist/BorderWatch-vX.Y.Z.zip` containing the `BorderWatch` folder.
 - A version number is never reused.
+- Publishing is automatic: when a version bump is merged into `main`, the Release workflow (`.github/workflows/release.yml`) creates the GitHub release with the zip attached. See `CONTRIBUTING.md`.

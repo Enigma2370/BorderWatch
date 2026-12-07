@@ -1,0 +1,51 @@
+# Publishes a GitHub release whenever a new version reaches main.
+# The version comes from the VERSION file; tools/release.py bumps it.
+# If a release for that version already exists, nothing happens.
+name: Release
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - VERSION
+      - .github/workflows/release.yml
+  workflow_dispatch: {}
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Read version
+        id: v
+        run: echo "version=$(tr -d '[:space:]' < VERSION)" >> "$GITHUB_OUTPUT"
+
+      - name: Already released?
+        id: exists
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view "v${{ steps.v.outputs.version }}" > /dev/null 2>&1; then
+            echo "v${{ steps.v.outputs.version }} is already released, nothing to do."
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Build zip and notes
+        if: steps.exists.outputs.skip != 'true'
+        run: python3 tools/release.py package
+
+      - name: Create release
+        if: steps.exists.outputs.skip != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          V: ${{ steps.v.outputs.version }}
+        run: |
+          gh release create "v$V" "dist/BorderWatch-v$V.zip" \
+            --title "Border Watch v$V" \
+            --notes-file dist/notes.md \
+            --target "$GITHUB_SHA" \
+            --latest

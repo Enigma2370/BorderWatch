@@ -4,6 +4,7 @@
   python3 tools/release.py status           where are we?
   python3 tools/release.py check            syntax + tests + consistency, no changes
   python3 tools/release.py patch|minor|X.Y.Z   cut a release
+  python3 tools/release.py package          (GitHub workflow) zip + notes for VERSION
 
 A release:
   1. needs a "vX.Y.Z" section at the top of BorderWatch/CHANGELOG.txt
@@ -15,6 +16,10 @@ A release:
      (default /mnt/user-data/outputs) without touching older zips
 
 A version number is never reused: if the tag exists, the release stops.
+
+Publishing: when a VERSION change reaches main on GitHub, the workflow in
+.github/workflows/release.yml creates the GitHub release vX.Y.Z (tag,
+notes from the CHANGELOG, and the zip). Nobody creates releases by hand.
 """
 import os, re, shutil, subprocess, sys, zipfile
 
@@ -59,7 +64,9 @@ def changelog_top():
     m = re.search(r"^v(\d+\.\d+\.\d+)", read(A("CHANGELOG.txt")), re.M)
     return m.group(1) if m else None
 
-def problems():
+def problems(run_lua=True):
+    """Everything that would make a release wrong. run_lua=False skips the
+    Lua syntax check and tests (the GitHub workflow has no texlua)."""
     bad = []
     v = current()
     core = re.search(r'BW\.version = "([^"]+)"', read(A("Core.lua")))
@@ -75,6 +82,8 @@ def problems():
         if not os.path.exists(A(f)): bad.append(f"{f} missing")
     stray = [f for f in os.listdir(ROOT) if f.endswith(".lua") or f.endswith(".toc")]
     for f in stray: bad.append(f"{f} is outside the BorderWatch folder")
+    if not run_lua:
+        return bad
     for f in sorted(on_disk):
         r = subprocess.run(["texluac", "-p", A(f)], capture_output=True, text=True)
         if r.returncode: bad.append(f"syntax error in {f}: {r.stderr.strip()}")
@@ -84,11 +93,12 @@ def problems():
         bad.append("tests failed: " + "; ".join(fails[:6]))
     return bad
 
-def report(bad):
+def report(bad, lua=True):
     if bad:
         print("CHECKS FAILED:"); [print("  -", b) for b in bad]
     else:
-        print("All checks passed (syntax, .toc, version consistency, tests).")
+        print("All checks passed (syntax, .toc, version consistency, tests)." if lua
+              else "Version and file checks passed (Lua tests are run by whoever cuts the release).")
     return not bad
 
 def status():
@@ -144,8 +154,26 @@ def release(how):
         print("copied to", OUT)
     print(f"Released v{nv}.")
 
+def notes(v):
+    """The CHANGELOG section for v, plus install steps (GitHub release text)."""
+    m = re.search(r"^v" + re.escape(v) + r"\n=+\n(.*?)(?:\n=+\n|\Z)", read(A("CHANGELOG.txt")), re.S | re.M)
+    body = m.group(1).strip() if m else "See BorderWatch/CHANGELOG.txt."
+    return (body + "\n\n**Install:** download `BorderWatch-v" + v + ".zip` below, delete any old `BorderWatch` "
+            "folder in `World of Warcraft\\_forever_\\Interface\\AddOns\\`, unzip it there, and fully restart the game.\n")
+
+def package():
+    """Used by the GitHub release workflow: verify, then build the zip and
+    the release notes for the current VERSION into dist/."""
+    v = current()
+    if not report(problems(run_lua=False), lua=False):
+        sys.exit(1)
+    path = build_zip(v)
+    write("dist/notes.md", notes(v))
+    print(path)
+
 if __name__ == "__main__":
     cmd = sys.argv[1] if len(sys.argv) > 1 else "status"
     if cmd == "status": status()
     elif cmd == "check": sys.exit(0 if report(problems()) else 1)
+    elif cmd == "package": package()
     else: release(cmd)
