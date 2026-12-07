@@ -1,7 +1,7 @@
 -- Border Watch: visual themes.
 --   "blizzard" - standard Blizzard panels and red buttons
 --   "dark"     - flat dark panels with thin borders (ElvUI / Ellesmere style)
--- Switch with /bbw theme or the Theme button in the title bar (needs a /reload).
+-- Switch on the Options page (needs a /reload).
 local _, BW = ...
 local T = {}
 BW.Theme = T

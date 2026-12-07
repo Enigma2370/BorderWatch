@@ -1,7 +1,8 @@
 -- Mock WoW API harness for BorderWatch. Run from the repo root: texlua tools/harness.lua
--- The addon files sit in the repo root, one folder up from this file.
-local DIR = ((arg and arg[0]) or ""):match("^(.-)tools[/\\][^/\\]*$")
-if not DIR or DIR == "" then DIR = "./" end
+-- The addon is the BorderWatch folder in the repo root, one folder up from this file.
+local ROOT = ((arg and arg[0]) or ""):match("^(.-)tools[/\\][^/\\]*$")
+if not ROOT or ROOT == "" then ROOT = "./" end
+local DIR = ROOT .. "BorderWatch/"
 local files = {}
 for line in io.lines(DIR.."BorderWatch.toc") do
   local f = line:match("^(%S+%.lua)%s*$"); if f then files[#files+1] = f end
@@ -412,6 +413,74 @@ run("Notify: Lock position never keeps the recruitment Post macro", function()
   check(not o._shown, "macro button still over the notification")
   for _, b in ipairs(f.btns) do check(not (b._scripts and b._scripts.OnEnter), "hover hook left on a button") end
   N:SetUnlocked(false)
+end)
+
+---------------- Guild bank: unloaded tabs never blank the vault
+run("Bank: an unloaded (empty) tab read isn't saved or shared as empty", function()
+  local B = BW.Bank; local v = B:Vault(); v.tabs = {}
+  local sent = {}
+  local oldSend = BW.Comm.Send; BW.Comm.Send = function(self, t, d) sent[#sent+1] = t end
+  _G.GetNumGuildBankTabs = function() return 2 end
+  _G.GetGuildBankTabInfo = function(n) return "Tab"..n, 133784, true end
+  _G.GetCurrentGuildBankTab = function() return 1 end
+  _G.GetGuildBankItemLink = function(n, slot) if n == 1 and slot <= 3 then return "item:2589" end end
+  _G.GetGuildBankItemInfo = function() return nil, 20 end
+  _G.GetGuildBankMoney = function() return 12345 end
+  C_Item = C_Item or {}
+  C_Item.GetItemInfoInstant = C_Item.GetItemInfoInstant or function() return 2589 end
+  B.slotsLoaded = false
+  B:ScanVault("test")
+  check(v.tabs[1] and next(v.tabs[1].items), "tab 1 not saved")
+  check(v.tabs[2] == nil, "unloaded tab 2 was saved as empty")
+  local vt = 0; for _, t in ipairs(sent) do if t == "VT" then vt = vt + 1 end end
+  check(vt == 1, "VT sent "..vt.." times")
+  BW.Comm.Send = oldSend
+end)
+run("Bank: an incoming empty tab doesn't wipe items; full data fills a blank tab", function()
+  local B = BW.Bank; local v = B:Vault()
+  v.tabs = { [1] = { t = 100, name = "T", items = { [2589] = 20 }, slots = { [1] = { 2589, 20 } } } }
+  local recv = BW.Comm
+  recv:Dispatch("VT", "Faelira Dewmantle", B.EncodeTab(1, { t = 200, name = "T", slots = {} }))
+  check(next(v.tabs[1].items), "unverified empty tab wiped the items")
+  recv:Dispatch("VT", "Faelira Dewmantle", B.EncodeTab(1, { t = 300, name = "T", slots = {}, verifiedEmpty = true }))
+  check(not next(v.tabs[1].items), "a really emptied tab wasn't accepted")
+  v.tabs[1] = { t = 500, name = "T", items = {}, slots = {} }
+  recv:Dispatch("VT", "Faelira Dewmantle", B.EncodeTab(1, { t = 400, name = "T", slots = { [2] = { 2589, 5 } } }))
+  check(next(v.tabs[1].items), "older full data didn't fill a blank tab")
+end)
+run("Bank: blank vault asks the guild once a minute; VQ answers with the vault", function()
+  local B = BW.Bank; local v = B:Vault(); v.tabs = {}
+  check(B:VaultIsBlank())
+  B.vaultAskedAt = nil
+  check(B:RequestVault() == true); check(B:RequestVault() == false, "asked twice within a minute")
+  v.tabs = { [1] = { t = 100, name = "T", items = { [2589] = 20 }, slots = { [1] = { 2589, 20 } } } }
+  local sent = {}
+  local oldSend = BW.Comm.Send; BW.Comm.Send = function(self, t) sent[#sent+1] = t end
+  BW.Comm:Dispatch("VQ", "Aanga Stormbinder", "")
+  local got = {}; for _, t in ipairs(sent) do got[t] = true end
+  check(got.VT, "VQ didn't send the vault tabs")
+  check(not got.P and not got.CD, "VQ sent more than the vault")
+  BW.Comm.Send = oldSend
+end)
+
+---------------- Ping: skips the queue, summary
+run("Ping: goes out ahead of a queued sync; answers counted", function()
+  local pump = BW.Comm._Step
+  local out = {}
+  local oldSAM = C_ChatInfo.SendAddonMessage
+  C_ChatInfo.SendAddonMessage = function(prefix, msg) out[#out+1] = msg; return 0 end
+  for _ = 1, 200 do pump() end             -- empty whatever earlier tests queued
+  for k in pairs(out) do out[k] = nil end
+  BW.Comm:Send("P", string.rep("x", 900))  -- a big message already waiting
+  BW.Comm:Ping()
+  for _ = 1, 3 do if pump then pump() end end
+  check(out[1] and out[1]:find(":PI:", 1, true), "ping not sent first: "..tostring(out[1]))
+  BW.Comm:Dispatch("PO", "Faelira Dewmantle", "0.9.12")
+  BW.Comm:Dispatch("PO", "Faelira Dewmantle", "0.9.12")
+  local n = 0; for _ in pairs(BW.Comm.pingAnswers) do n = n + 1 end
+  check(n == 1, "answers "..n)
+  for _ = 1, 20 do if pump then pump() end end
+  C_ChatInfo.SendAddonMessage = oldSAM
 end)
 
 print(string.format("\n%d passed, %d failed", pass, fail))

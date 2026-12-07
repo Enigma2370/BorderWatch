@@ -131,7 +131,7 @@ function C:OpenBlizzardCalendar()
     if toggle then pcall(toggle) else BW:Print("Type /calendar to open the calendar.") end
 end
 
--- /bbw calendar: what the calendar API is giving us.
+-- Options > Troubleshooting > Check calendar: what the calendar API is giving us.
 function C:PrintStatus()
     if not self:Available() then
         BW:Print("Calendar: this client doesn't expose the calendar API to addons.")
