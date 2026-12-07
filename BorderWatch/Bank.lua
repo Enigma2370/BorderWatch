@@ -177,8 +177,11 @@ local function SlotList(slots)
     return table.concat(out, ",")
 end
 
+-- Field 6 = "1" when an empty tab was really seen empty (the tab you were
+-- looking at, after its contents loaded). Older versions ignore it.
 function B.EncodeTab(n, tab)
-    return table.concat({ n, BW.ToB36(tab.t), BW.Clean(tab.name, 40), tostring(tab.icon or ""), SlotList(tab.slots) }, "~")
+    return table.concat({ n, BW.ToB36(tab.t), BW.Clean(tab.name, 40), tostring(tab.icon or ""), SlotList(tab.slots),
+        tab.verifiedEmpty and "1" or "" }, "~")
 end
 
 function B.DecodeTabSlots(data)
@@ -194,7 +197,7 @@ function B.DecodeTabSlots(data)
         end
     end
     return n, { t = t, name = f[3] or ("Tab " .. n), icon = tonumber(f[4]) or (f[4] ~= "" and f[4]) or nil,
-        slots = slots, items = items }
+        slots = slots, items = items, verifiedEmpty = f[6] == "1" or nil }
 end
 
 function B.DecodeTab(data)
@@ -211,7 +214,7 @@ end
 
 local REFRESH = 600 -- re-share unchanged tabs at most every 10 minutes
 
--- What happened on the last scan, for /bbw vault
+-- What happened on the last scan, for Options > Troubleshooting > Last bank scan
 B.vaultLog = { "You haven't opened the vault since your last login or /reload. That's fine: the Guild Bank tab still shows the last saved data." }
 local function Log(fmt, ...)
     table.insert(B.vaultLog, string.format(fmt, ...))
@@ -249,17 +252,24 @@ function B:ScanVault(reason)
                 end
             end
             local old = v.tabs[n]
-            -- An empty read might just mean the tab hasn't loaded yet. Only
-            -- believe it for the tab you're actually looking at.
-            local trustworthy = count > 0 or n == current or not old or not next(old.items)
+            -- An empty read usually just means the tab hasn't loaded yet (the
+            -- server only sends tabs as you look at them). Only believe it
+            -- for the tab you're looking at, once its contents have arrived.
+            -- Saving or sharing a not-yet-loaded tab as empty is what blanked
+            -- the Guild Bank page for everyone.
+            local verifiedEmpty = count == 0 and n == current and B.slotsLoaded
+            local trustworthy = count > 0 or verifiedEmpty
             Log("  tab %d \"%s\": %d stacks%s", n, tostring(name), count,
-                trustworthy and "" or " (looks unloaded, kept previous data)")
+                trustworthy and "" or (old and " (not loaded yet, kept previous data)" or " (not loaded yet, skipped)"))
             if trustworthy then
                 local sig = SlotList(slots)
                 local same = old and old.name == name and old.slots and SlotList(old.slots) == sig
                 local stale = not old or now - (old.t or 0) > REFRESH
-                v.tabs[n] = { t = now, name = name or ("Tab " .. n), icon = icon, items = items, slots = slots }
+                v.tabs[n] = { t = now, name = name or ("Tab " .. n), icon = icon, items = items, slots = slots,
+                    verifiedEmpty = verifiedEmpty or nil }
                 if not same or stale then BW.Comm:Send("VT", B.EncodeTab(n, v.tabs[n])) end
+            elseif old and (old.name ~= name or old.icon ~= icon) then
+                old.name, old.icon = name or old.name, icon or old.icon
             end
         end
     end
@@ -285,6 +295,7 @@ end
 
 local function OnVaultOpen(reason)
     if not GetNumGuildBankTabs then return end
+    if not vaultOpen then B.slotsLoaded = false end
     vaultOpen = true
     for tab = 1, (GetNumGuildBankTabs() or 0) do
         if QueryGuildBankTab then QueryGuildBankTab(tab) end
@@ -325,7 +336,10 @@ BW:On("GUILDBANKFRAME_OPENED", function() OnVaultOpen("vault opened (old event)"
 BW:On("GUILDBANKFRAME_CLOSED", OnVaultClose)
 -- These only fire when vault data arrives from the server, i.e. while someone
 -- has it open, so they're safe triggers even if we missed the "opened" event.
-BW:On("GUILDBANKBAGSLOTS_CHANGED", function() QueueVaultScan("vault contents loaded") end)
+BW:On("GUILDBANKBAGSLOTS_CHANGED", function()
+    B.slotsLoaded = true
+    QueueVaultScan("vault contents loaded")
+end)
 BW:On("GUILDBANK_UPDATE_TABS", function() QueueVaultScan("vault tabs loaded") end)
 BW:On("GUILDBANK_UPDATE_MONEY", function() QueueVaultScan("vault gold changed") end)
 
@@ -386,7 +400,13 @@ local function OnTab(n, tab)
     local v = B:Vault()
     if not v then return end
     local old = v.tabs[n]
-    if old and tab.t <= (old.t or 0) then return end
+    local oldHas = old and old.items and next(old.items) ~= nil
+    local newHas = tab.items and next(tab.items) ~= nil
+    local newer = not old or tab.t > (old.t or 0)
+    if newer and not newHas and oldHas and not tab.verifiedEmpty then
+        return -- an unloaded tab someone shared as empty; keep the items we have
+    end
+    if not newer and not (newHas and not oldHas) then return end -- fill a blank tab even from older data
     v.tabs[n] = tab
     BW:Fire("BANK_CHANGED")
 end
@@ -470,7 +490,7 @@ BW.Comm:Register("R", function(sender, data)
     end
 end)
 
-function B:OnShare(requester)
+function B:OnShare(requester, force)
     local g = BW:GuildDB()
     if not g then return end
     local me = BW:Me()
@@ -484,20 +504,48 @@ function B:OnShare(requester)
     local v = self:Vault()
     if requester and v then
         for n, tab in pairs(v.tabs) do
-            BW:ScheduleRelay("V", tostring(n), tab.t, function() BW.Comm:Send("VT", B.EncodeTab(n, tab)) end)
+            if (tab.items and next(tab.items)) or tab.verifiedEmpty then
+                BW:ScheduleRelay("V", tostring(n), tab.t, function() BW.Comm:Send("VT", B.EncodeTab(n, tab)) end, force)
+            end
         end
         if v.gold.t > 0 then
             BW:ScheduleRelay("VG", "", v.gold.t, function()
                 BW.Comm:Send("VG", table.concat({ BW.ToB36(v.gold.t), BW.ToB36(v.gold.value), v.numTabs or "" }, "~"))
-            end)
+            end, force)
         end
     end
+    if force then return end -- a vault request only wants the vault
     if requester then
         for id, r in pairs(g.requests) do
             BW:ScheduleRelay("R", id, r.u, function() BW.Comm:Send("R", B.EncodeRequest(r)) end)
         end
     end
 end
+
+---------------------------------------------------------------------------
+-- Asking for the vault. Opening the Guild Bank page with no (or blank)
+-- vault data asks whoever has it to send it, without a full sync. At most
+-- once a minute.
+---------------------------------------------------------------------------
+function B:VaultIsBlank()
+    local v = self:Vault()
+    if not v then return false end
+    for _, tab in pairs(v.tabs) do
+        if tab.items and next(tab.items) then return false end
+    end
+    return true
+end
+
+function B:RequestVault()
+    if B.vaultAskedAt and GetTime() - B.vaultAskedAt < 60 then return false end
+    B.vaultAskedAt = GetTime()
+    BW.Comm:Send("VQ", "", nil, true)
+    return true
+end
+
+BW.Comm:Register("VQ", function(sender)
+    B:OnShare(sender, true)
+end)
 
 function B:OnLogin()
     local g = BW:GuildDB()

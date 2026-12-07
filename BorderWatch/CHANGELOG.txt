@@ -3,6 +3,30 @@ Guild addon for <Barrens Border Watch> on WoW Forever.
 Newest version first.
 
 ==========================================================================
+v0.9.12
+==========================================================================
+- Fixed: the Guild Bank page could show blank boxes, or stay empty even
+  after a sync. When someone opened the guild bank, tabs the server hadn't
+  sent yet were read as empty and shared with the guild as the newest
+  data, wiping everyone's copy. Now:
+  - an empty read only counts for the tab you're looking at, once its
+    contents have loaded; other tabs keep their previous items
+  - an incoming tab that's empty doesn't replace items you already have,
+    unless the sender really saw it empty
+  - full data fills a blank tab even if it's older
+  - opening the Guild Bank page with nothing to show asks the guild for
+    the vault straight away (at most once a minute), without a full sync
+- Fixed: Ping guild didn't show answers. Ping and its answers now skip
+  ahead of any queued sync data, answers are collected for a minute, and a
+  summary follows ("2 guildmates answered" or "nobody answered").
+- Sync: when the send queue overflows it drops whole messages, never half
+  of one (half messages could never be put together on the other side).
+- Removed the leftover "/bbw vault" hint on the Guild Bank page. It now
+  points to Options > Troubleshooting > Last bank scan.
+- GitHub: the addon now lives in its own BorderWatch folder in the
+  repository, separate from the developer files.
+
+==========================================================================
 v0.9.11
 ==========================================================================
 - Guild window docking follows the guild window again. While docked,

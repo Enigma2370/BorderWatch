@@ -826,8 +826,9 @@ local function BuildBank(page)
                 b:SetAlpha(1)
             end
         end
-        vault.empty:SetText(numTabs == 0
-            and "No vault data yet.\nIt fills in the first time someone with Border Watch opens the guild bank."
+        local blank = B:VaultIsBlank()
+        vault.empty:SetText((numTabs == 0 or blank)
+            and "No vault data yet. Asking the guild for it...\nIt also fills in whenever someone with Border Watch opens the guild bank."
             or "")
         vault.gold:SetText("Guild gold: " .. BW.Money(v and v.gold.value or 0) ..
             "  |cff888888(" .. BW.Ago(v and v.gold.t) .. ")|r")
@@ -866,10 +867,12 @@ local function BuildBank(page)
         local label = officer and "Requests" or "My requests"
         self.reqBtn:SetText(open > 0 and string.format("%s |cffffd100(%d open)|r", label, open) or label)
         self.info:SetText("You last scanned the vault " .. BW.Ago(v and v.lastLocalScan) ..
-            ". |cffffd100/bbw vault|r if it isn't updating.")
+            ". Not updating? Options > Troubleshooting > Last bank scan.")
         vault:SetShown(not listView)
         self.list.scroll:SetShown(listView)
         if listView then RefreshList() else RefreshVault(v) end
+        -- nothing to show yet: ask the guild for the vault (once a minute at most)
+        if self:IsVisible() and B:VaultIsBlank() then B:RequestVault() end
     end
 end
 
@@ -2318,7 +2321,6 @@ local function BuildSettings(page)
     local ping = T:Button(page, "Ping guild", 100, 22)
     ping:SetPoint("LEFT", page.syncBtn, "RIGHT", 6, 0)
     ping:SetScript("OnClick", function()
-        BW:Print("Pinging the guild... answers show in chat.")
         BW.Comm:Ping()
     end)
     page.syncInfo = Label(page, "", "GameFontDisableSmall")

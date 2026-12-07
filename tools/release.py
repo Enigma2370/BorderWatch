@@ -6,8 +6,8 @@
   python3 tools/release.py patch|minor|X.Y.Z   cut a release
 
 A release:
-  1. needs a "vX.Y.Z" section at the top of CHANGELOG.txt (write it first)
-  2. bumps VERSION, Core.lua (BW.version) and the .toc together
+  1. needs a "vX.Y.Z" section at the top of BorderWatch/CHANGELOG.txt
+  2. bumps VERSION, BorderWatch/Core.lua (BW.version) and the .toc together
   3. runs every check (Lua syntax, .toc vs files, mock-client tests)
   4. commits everything and creates the annotated git tag vX.Y.Z
   5. builds dist/BorderWatch-vX.Y.Z.zip containing EVERY addon file
@@ -19,6 +19,7 @@ A version number is never reused: if the tag exists, the release stops.
 import os, re, shutil, subprocess, sys, zipfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+ADDON = os.path.join(ROOT, "BorderWatch")  # the addon folder players install
 os.chdir(ROOT)
 OUT = os.environ.get("BW_OUT", "/mnt/user-data/outputs")
 DOCS = ["README.md", "CHANGELOG.txt", "BorderWatch.toc"]  # shipped with the addon (CONTRIBUTING.md is repo-only)
@@ -32,11 +33,15 @@ def sh(*a, check=True, capture=True):
 def read(p): return open(p, encoding="utf-8").read()
 def write(p, s): open(p, "w", encoding="utf-8").write(s)
 
+def A(name):
+    """Path of a file inside the addon folder."""
+    return os.path.join("BorderWatch", name)
+
 def current():
     return read("VERSION").strip()
 
 def toc_files():
-    return [l.strip() for l in read("BorderWatch.toc").splitlines() if l.strip().endswith(".lua")]
+    return [l.strip() for l in read(A("BorderWatch.toc")).splitlines() if l.strip().endswith(".lua")]
 
 def addon_files():
     return sorted(set(toc_files() + DOCS))
@@ -51,25 +56,27 @@ def bump(v, how):
 def vkey(v): return tuple(map(int, v.split(".")))
 
 def changelog_top():
-    m = re.search(r"^v(\d+\.\d+\.\d+)", read("CHANGELOG.txt"), re.M)
+    m = re.search(r"^v(\d+\.\d+\.\d+)", read(A("CHANGELOG.txt")), re.M)
     return m.group(1) if m else None
 
 def problems():
     bad = []
     v = current()
-    core = re.search(r'BW\.version = "([^"]+)"', read("Core.lua"))
-    toc = re.search(r"## Version:\s*(\S+)", read("BorderWatch.toc"))
+    core = re.search(r'BW\.version = "([^"]+)"', read(A("Core.lua")))
+    toc = re.search(r"## Version:\s*(\S+)", read(A("BorderWatch.toc")))
     if not core or core.group(1) != v: bad.append(f"Core.lua version {core and core.group(1)} != VERSION {v}")
     if not toc or toc.group(1) != v: bad.append(f"toc version {toc and toc.group(1)} != VERSION {v}")
     if changelog_top() != v: bad.append(f"CHANGELOG top entry is v{changelog_top()}, expected v{v}")
     listed = set(toc_files())
-    on_disk = {f for f in os.listdir(".") if f.endswith(".lua")}
+    on_disk = {f for f in os.listdir(ADDON) if f.endswith(".lua")}
     for f in sorted(listed - on_disk): bad.append(f"{f} is in the .toc but missing")
     for f in sorted(on_disk - listed): bad.append(f"{f} exists but is not in the .toc")
     for f in DOCS:
-        if not os.path.exists(f): bad.append(f"{f} missing")
+        if not os.path.exists(A(f)): bad.append(f"{f} missing")
+    stray = [f for f in os.listdir(ROOT) if f.endswith(".lua") or f.endswith(".toc")]
+    for f in stray: bad.append(f"{f} is outside the BorderWatch folder")
     for f in sorted(on_disk):
-        r = subprocess.run(["texluac", "-p", f], capture_output=True, text=True)
+        r = subprocess.run(["texluac", "-p", A(f)], capture_output=True, text=True)
         if r.returncode: bad.append(f"syntax error in {f}: {r.stderr.strip()}")
     h = subprocess.run(["texlua", "tools/harness.lua"], capture_output=True, text=True)
     if h.returncode:
@@ -98,7 +105,7 @@ def build_zip(v):
     path = f"dist/BorderWatch-v{v}.zip"
     with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as z:
         for f in addon_files():
-            z.write(f, f"BorderWatch/{f}")
+            z.write(A(f), f"BorderWatch/{f}")
     with zipfile.ZipFile(path) as z:
         names = {n.split("/", 1)[1] for n in z.namelist() if "/" in n}
     missing = set(addon_files()) - names
@@ -114,8 +121,8 @@ def release(how):
         sys.exit(f"v{nv} already exists. Versions are never reused; bump again.")
     # Core/toc/VERSION move together
     write("VERSION", nv + "\n")
-    write("Core.lua", re.sub(r'BW\.version = "[^"]+"', f'BW.version = "{nv}"', read("Core.lua"), count=1))
-    write("BorderWatch.toc", re.sub(r"## Version:.*", f"## Version: {nv}", read("BorderWatch.toc"), count=1))
+    write(A("Core.lua"), re.sub(r'BW\.version = "[^"]+"', f'BW.version = "{nv}"', read(A("Core.lua")), count=1))
+    write(A("BorderWatch.toc"), re.sub(r"## Version:.*", f"## Version: {nv}", read(A("BorderWatch.toc")), count=1))
     if not report(problems()):
         print("Release stopped. VERSION/Core/toc were bumped; fix the problem and run again with", nv)
         sys.exit(1)
@@ -133,7 +140,7 @@ def release(how):
         folder = os.path.join(OUT, "BorderWatch")
         shutil.rmtree(folder, ignore_errors=True)
         os.makedirs(folder)
-        for f in addon_files(): shutil.copy(f, folder)
+        for f in addon_files(): shutil.copy(A(f), folder)
         print("copied to", OUT)
     print(f"Released v{nv}.")
 

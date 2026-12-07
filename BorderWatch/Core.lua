@@ -4,7 +4,7 @@ _G.BorderWatch = BW
 
 -- Kept in the code (not just the .toc) because WoW only re-reads .toc files
 -- on a full game restart, so the .toc version can be stale after a /reload.
-BW.version = "0.9.11"
+BW.version = "0.9.12"
 BW.modules = {}
 BW.roster = {}
 
@@ -479,10 +479,12 @@ end)
 -- someone else send first, so one person ends up answering, not everyone.
 ---------------------------------------------------------------------------
 local relays, lastRelay = {}, {}
-function BW:ScheduleRelay(kind, owner, t, fn)
+-- force = an explicit request for this data: skip the 2 minute "already
+-- relayed it recently" rule (the asker may have missed that round).
+function BW:ScheduleRelay(kind, owner, t, fn, force)
     local key = kind .. owner
     if relays[key] then return end
-    if lastRelay[key] and GetTime() - lastRelay[key] < 120 then return end
+    if not force and lastRelay[key] and GetTime() - lastRelay[key] < 120 then return end
     relays[key] = t or 0
     C_Timer.After(2 + math.random() * 10, function()
         if relays[key] then
