@@ -136,9 +136,18 @@ function Pr:ClassesFor(rank)
     return out
 end
 
-function Pr:SuggestedPath(name)
+-- The ranks that suit this member's class ("Scout / Mystic"); with options,
+-- only those among the ranks they can be promoted to next.
+function Pr:SuggestedPath(name, options)
     local r = BW.roster[name]
-    return r and r.classFile and BW.RankConfig.classPaths[r.classFile]
+    local paths = r and r.classFile and BW.RankConfig.classPaths[r.classFile]
+    if not paths or not options then return paths end
+    local out = {}
+    for part in tostring(paths):gmatch("[^/]+") do
+        part = part:gsub("^%s+", ""):gsub("%s+$", "")
+        for _, o in ipairs(options) do if o == part then out[#out + 1] = part end end
+    end
+    return #out > 0 and table.concat(out, " / ") or nil
 end
 
 ---------------------------------------------------------------------------
@@ -310,7 +319,7 @@ function Pr:LogEvent(eventName)
     g.events[e.id] = e
     BW.Comm:Send("E", Pr.EncodeEvent(e))
     BW:Fire("PROMOS_CHANGED")
-    BW:Print(string.format("Logged \"%s\" with %d attendees. Fix anyone missing in the Promotions tab.", e.name, count))
+    BW:Print(string.format("Logged \"%s\" with %d attendees. Fix anyone missing under Officers > Events.", e.name, count))
 end
 
 -- Log an event with a known attendee list (e.g. the "Going" sign-ups).
@@ -331,7 +340,7 @@ function Pr:LogEventWith(eventName, attendees, when)
     g.events[e.id] = e
     BW.Comm:Send("E", Pr.EncodeEvent(e))
     BW:Fire("PROMOS_CHANGED")
-    BW:Print(string.format("Logged \"%s\" with %d attendees from the sign-ups. Fix anyone missing in the Promotions tab.", e.name, count))
+    BW:Print(string.format("Logged \"%s\" with %d attendees from the sign-ups. Fix anyone missing under Officers > Events.", e.name, count))
 end
 
 function Pr:SetAttendance(eventId, name, here)

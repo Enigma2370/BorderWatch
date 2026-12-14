@@ -4,7 +4,7 @@ _G.BorderWatch = BW
 
 -- Kept in the code (not just the .toc) because WoW only re-reads .toc files
 -- on a full game restart, so the .toc version can be stale after a /reload.
-BW.version = "0.9.12"
+BW.version = "0.9.26"
 BW.modules = {}
 BW.roster = {}
 
@@ -296,7 +296,7 @@ function BW.MergeGuild(dst, src)
     for who, e in pairs(src.profs or {}) do
         dst.profs[who] = dst.profs[who] and BW.MergeProfs(dst.profs[who], e) or e
     end
-    for _, key in ipairs({ "bank", "requests", "members", "events", "recruit", "deletedEvents", "sched", "cds", "docs" }) do
+    for _, key in ipairs({ "requests", "members", "events", "recruit", "deletedEvents", "sched", "cds", "docs" }) do
         if src[key] then
             dst[key] = dst[key] or {}
             MergeMap(dst[key], src[key])
@@ -328,7 +328,7 @@ function BW:GuildDB()
     end
     if not self.guildMigrated then
         self.guildMigrated = true
-        g.profs, g.bank, g.requests, g.members, g.events = g.profs or {}, g.bank or {}, g.requests or {}, g.members or {}, g.events or {}
+        g.profs, g.requests, g.members, g.events = g.profs or {}, g.requests or {}, g.members or {}, g.events or {}
         for key, old in pairs(self.db.guilds) do
             if key ~= gname and key:sub(1, #gname + 1) == gname .. "@" then
                 self.MergeGuild(g, old)
@@ -337,7 +337,7 @@ function BW:GuildDB()
         end
     end
     g.profs = g.profs or {}
-    g.bank = g.bank or {}
+    g.bank = nil -- (bank alt snapshots from older versions; the feature is gone)
     g.requests = g.requests or {}
     g.members = g.members or {}   -- promotion progress, keyed "Name-Realm"
     g.events = g.events or {}     -- guild event attendance
@@ -408,7 +408,7 @@ function BW:CleanupNames()
     local g = self:GuildDB()
     local merged = 0
     if not g then return 0 end
-    for _, key in ipairs({ "profs", "bank", "members", "cds" }) do
+    for _, key in ipairs({ "profs", "members", "cds" }) do
         local t = g[key]
         if t then
             local moves = {}
@@ -574,7 +574,7 @@ SlashCmdList.BORDERWATCH = function(input)
     else
         BW:Print("Commands:")
         BW:Print("  /bbw - open or close Border Watch")
-        BW:Print("  /bbw options - open the Options page (sync, scale, guild window, Total RP 3, troubleshooting)")
+        BW:Print("  /bbw options - open the Options page (sync, scale, guild window, troubleshooting)")
         BW:Print("  /bbw help - show this list")
         BW:Print("Everything else (sync, tour, bank alt, calendar check, status, resets) is in Options.")
     end

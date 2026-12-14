@@ -43,6 +43,7 @@ end
 -- Simple scrolling list of rows: icon + text + up to two buttons.
 local function MakeList(parent, rowH)
     local scroll = CreateFrame("ScrollFrame", nil, parent, "UIPanelScrollFrameTemplate")
+    BW.Theme:AutoHideScrollBar(scroll)
     local child = CreateFrame("Frame", nil, scroll)
     child:SetSize(1, 1)
     scroll:SetScrollChild(child)
@@ -612,8 +613,9 @@ local function OpenRequest(itemID)
 end
 
 ---------------------------------------------------------------------------
--- Guild Bank page: a copy of the real vault (tabs + 98-slot grid), plus a
--- searchable list view that also covers bank alts.
+-- Bank page: a copy of the real guild vault, laid out like Blizzard's guild
+-- bank: square tab buttons (kept along the top), the tab's name in a
+-- banner above the grid, and the 98-slot grid in 7 columns of 2.
 ---------------------------------------------------------------------------
 local SLOT, GAP, GROUP_GAP = 44, 3, 8 -- SLOT is the starting size; LayoutGrid fits it to the window
 
@@ -670,13 +672,25 @@ local function SlotButton(parent)
     return b
 end
 
+local TAB_SIZE = 36
 local function TabButton(parent)
-    local b = CreateFrame("Button", nil, parent, "BackdropTemplate")
-    b:SetSize(30, 30)
-    BW.Theme:Panel(b, 0.6)
-    b.icon = b:CreateTexture(nil, "ARTWORK")
-    b.icon:SetPoint("TOPLEFT", 3, -3)
-    b.icon:SetPoint("BOTTOMRIGHT", -3, 3)
+    local b = CreateFrame("Button", nil, parent)
+    b:SetSize(TAB_SIZE, TAB_SIZE - 2)
+    b.icon = b:CreateTexture(nil, "BORDER")
+    b.icon:SetAllPoints()
+    if BW.Theme:IsDark() then
+        local bd = CreateFrame("Frame", nil, b, "BackdropTemplate")
+        bd:SetPoint("TOPLEFT", -1, 1)
+        bd:SetPoint("BOTTOMRIGHT", 1, -1)
+        bd:SetBackdrop({ edgeFile = "Interface\\Buttons\\WHITE8x8", edgeSize = 1 })
+        bd:SetBackdropBorderColor(0, 0, 0, 1)
+    else
+        -- Blizzard's guild bank tab: the icon in a quick-slot frame
+        local frame = b:CreateTexture(nil, "ARTWORK")
+        frame:SetTexture("Interface\\Buttons\\UI-Quickslot2")
+        frame:SetSize(TAB_SIZE * 60 / 36, TAB_SIZE * 60 / 36)
+        frame:SetPoint("CENTER", 0, -1)
+    end
     b.sel = b:CreateTexture(nil, "OVERLAY")
     b.sel:SetTexture("Interface\\Buttons\\CheckButtonHilight")
     b.sel:SetBlendMode("ADD")
@@ -685,27 +699,59 @@ local function TabButton(parent)
     hl:SetTexture("Interface\\Buttons\\ButtonHilight-Square")
     hl:SetBlendMode("ADD")
     hl:SetAllPoints()
-    b.label = Label(b, "", "GameFontHighlightSmall")
-    b.label:SetPoint("LEFT", b, "RIGHT", 6, 0)
-    b.label:SetWidth(110)
-    b.label:SetWordWrap(false)
+    b:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
+        GameTooltip:AddLine(self.tabName or "")
+        if self.updated then GameTooltip:AddLine("Updated " .. BW.Ago(self.updated), 0.7, 0.7, 0.7) end
+        GameTooltip:Show()
+    end)
+    b:SetScript("OnLeave", GameTooltip_Hide)
     return b
 end
 
+-- The tab name banner (Blizzard's UI-TabNameBorder: left cap, middle, right cap).
+local function TitleBanner(parent)
+    local t = CreateFrame("Frame", nil, parent)
+    t:SetHeight(18)
+    local tex = "Interface\\GuildBankFrame\\UI-TabNameBorder"
+    t.mid = t:CreateTexture(nil, "BACKGROUND")
+    t.mid:SetTexture(tex)
+    t.mid:SetTexCoord(0.0625, 0.546875, 0, 0.5625)
+    t.mid:SetPoint("TOPLEFT", 8, 0)
+    t.mid:SetPoint("BOTTOMRIGHT", -8, 0)
+    t.left = t:CreateTexture(nil, "BACKGROUND")
+    t.left:SetTexture(tex)
+    t.left:SetTexCoord(0, 0.0625, 0, 0.5625)
+    t.left:SetSize(8, 18)
+    t.left:SetPoint("RIGHT", t.mid, "LEFT")
+    t.right = t:CreateTexture(nil, "BACKGROUND")
+    t.right:SetTexture(tex)
+    t.right:SetTexCoord(0.546875, 0.609375, 0, 0.5625)
+    t.right:SetSize(8, 18)
+    t.right:SetPoint("LEFT", t.mid, "RIGHT")
+    t.text = Label(t, "", "GameFontNormal")
+    t.text:SetPoint("CENTER", 0, 1)
+    function t:SetTitle(s)
+        self.text:SetText(s or "")
+        self:SetWidth(math.max(60, (self.text:GetStringWidth() or 60) + 30))
+    end
+    if BW.Theme:IsDark() then
+        for _, x in ipairs({ t.mid, t.left, t.right }) do x:Hide() end
+    end
+    return t
+end
+
 local function BuildBank(page)
-    local query, listView, current = "", false, nil
+    local query, current = "", nil
 
     page.search = SearchBox(page, function(t) query = t:lower(); page:Refresh() end)
     page.search:SetPoint("TOPLEFT", 6, -2)
     page.search:SetWidth(220)
-    page.view = BW.Theme:Button(page, "List view", 100, 22)
-    page.view:SetPoint("LEFT", page.search, "RIGHT", 10, 0)
-    page.view:SetScript("OnClick", function() listView = not listView; page:Refresh() end)
     page.info = Label(page, "", "GameFontDisableSmall")
     page.reqBtn = BW.Theme:Button(page, "Requests", 150, 22)
     page.reqBtn:SetPoint("TOPRIGHT", -4, -2)
     page.reqBtn:SetScript("OnClick", function() OpenRequestsWindow() end)
-    page.info:SetPoint("LEFT", page.view, "RIGHT", 12, 0)
+    page.info:SetPoint("LEFT", page.search, "RIGHT", 12, 0)
     page.info:SetPoint("RIGHT", page.reqBtn, "LEFT", -10, 0)
 
     -- vault view
@@ -713,13 +759,25 @@ local function BuildBank(page)
     vault:SetPoint("TOPLEFT", 0, -30)
     vault:SetPoint("BOTTOMRIGHT")
     page.vault = vault
+    vault.title = TitleBanner(vault)
+    vault.title:SetPoint("TOP", vault, "TOP", 0, -44)
     vault.age = Label(vault, "", "GameFontDisableSmall")
-    vault.age:SetPoint("TOPRIGHT", -4, -10)
+    vault.age:SetPoint("TOPRIGHT", -4, -46)
     vault.age:SetJustifyH("RIGHT")
 
     local grid = CreateFrame("Frame", nil, vault, "BackdropTemplate")
     BW.Theme:Panel(grid, 0.5)
-    grid:SetPoint("TOP", vault, "TOP", 0, -38)
+    grid:SetPoint("TOP", vault, "TOP", 0, -66)
+    -- Blizzard's slot-column backgrounds, one per pair of columns
+    grid.cols = {}
+    if not BW.Theme:IsDark() then
+        for i = 1, 7 do
+            local bg = grid:CreateTexture(nil, "BORDER")
+            bg:SetTexture("Interface\\GuildBankFrame\\UI-GuildBankFrame-Slots")
+            bg:SetTexCoord(0, 0.78125, 0, 0.607421875)
+            grid.cols[i] = bg
+        end
+    end
     grid.slots, grid.pos = {}, {}
     for c = 1, 14 do
         for r = 1, 7 do
@@ -737,7 +795,7 @@ local function BuildBank(page)
     local function LayoutGrid()
         local w, h = vault:GetWidth() or 0, vault:GetHeight() or 0
         local byW = (w - 14 - 6 * GROUP_GAP) / 14 - GAP
-        local byH = (h - 38 - 70 - 14) / 7 - GAP -- room for tabs above and gold below
+        local byH = (h - 66 - 40 - 14) / 7 - GAP -- room for tabs and the title above, gold below
         local slot = math.floor(math.max(30, math.min(64, byW, byH)))
         if slot == lastSlot then return end
         lastSlot = slot
@@ -750,13 +808,22 @@ local function BuildBank(page)
             b:ClearAllPoints()
             b:SetPoint("TOPLEFT", 8 + (c - 1) * (slot + GAP) + math.floor((c - 1) / 2) * GROUP_GAP, -8 - (r - 1) * (slot + GAP))
         end
+        for i, bg in ipairs(grid.cols) do
+            local x = 8 + (i - 1) * 2 * (slot + GAP) + (i - 1) * GROUP_GAP
+            bg:ClearAllPoints()
+            bg:SetPoint("TOPLEFT", x - 4, -4)
+            bg:SetSize(2 * slot + GAP + 8, 7 * (slot + GAP) + 4)
+        end
     end
     vault:SetScript("OnSizeChanged", LayoutGrid)
 
+    -- tab buttons, in a row along the top (centred over the grid)
+    vault.tabRow = CreateFrame("Frame", nil, vault)
+    vault.tabRow:SetSize(1, TAB_SIZE)
+    vault.tabRow:SetPoint("TOP", vault, "TOP", 0, -2)
     vault.tabs = {}
     for i = 1, 8 do
-        local t = TabButton(vault)
-        t:SetPoint("TOPLEFT", vault, "TOPLEFT", 4, -2) -- spread out in RefreshVault
+        local t = TabButton(vault.tabRow)
         t:SetScript("OnClick", function() current = i; page:Refresh() end)
         vault.tabs[i] = t
     end
@@ -765,14 +832,6 @@ local function BuildBank(page)
     vault.gold:SetPoint("TOPLEFT", grid, "BOTTOMLEFT", 4, -10)
     vault.hint = Label(vault, "Click an item to request it. Shift-click to link it in chat.", "GameFontDisableSmall")
     vault.hint:SetPoint("TOPRIGHT", grid, "BOTTOMRIGHT", -4, -12)
-    vault.alts = Label(vault, "", "GameFontDisableSmall")
-    vault.alts:SetPoint("TOPLEFT", vault.gold, "BOTTOMLEFT", 0, -10)
-    vault.alts:SetPoint("RIGHT", -6, 0)
-
-    -- list view
-    page.list = MakeList(page, 24)
-    page.list.scroll:SetPoint("TOPLEFT", 0, -30)
-    page.list.scroll:SetPoint("BOTTOMRIGHT", -26, 0)
 
     local function RefreshVault(v)
         local numTabs = math.max(v and v.numTabs or 0, 0)
@@ -781,23 +840,24 @@ local function BuildBank(page)
             current = nil
             for n = 1, numTabs do if v.tabs[n] then current = n; break end end
         end
-        -- tabs in a row above the grid, sharing the width left of "updated"
         LayoutGrid()
-        local cell = math.floor(((vault:GetWidth() or 760) - 160) / math.max(1, numTabs))
-        cell = math.max(70, math.min(170, cell))
+        local step = TAB_SIZE + 10
+        vault.tabRow:SetWidth(math.max(1, numTabs * step - 10))
         for i, t in ipairs(vault.tabs) do
             local tab = v and v.tabs[i]
             t:SetShown(i <= numTabs)
             t:ClearAllPoints()
-            t:SetPoint("TOPLEFT", vault, "TOPLEFT", 4 + (i - 1) * cell, -2)
-            t.label:SetWidth(cell - 42)
+            t:SetPoint("TOPLEFT", vault.tabRow, "TOPLEFT", (i - 1) * step, 0)
             t.icon:SetTexture(tab and tab.icon or 134400)
             t.icon:SetDesaturated(tab == nil)
-            t.label:SetText(tab and tab.name or "|cff888888(nobody can see it)|r")
+            t.tabName = tab and tab.name or ("Tab " .. i .. " |cff888888(nobody can see it)|r")
+            t.updated = tab and tab.t
             t.sel:SetShown(i == current)
         end
 
         local tab = current and v.tabs[current]
+        vault.title:SetTitle(tab and tab.name or "")
+        vault.title:SetShown(tab ~= nil)
         vault.age:SetText(tab and ("updated " .. BW.Ago(tab.t)) or "")
         -- older versions only sent totals, so lay those out in order
         local slots = tab and tab.slots
@@ -832,33 +892,10 @@ local function BuildBank(page)
             or "")
         vault.gold:SetText("Guild gold: " .. BW.Money(v and v.gold.value or 0) ..
             "  |cff888888(" .. BW.Ago(v and v.gold.t) .. ")|r")
-
-        local g = BW:GuildDB()
-        local alts = {}
-        for owner, e in pairs(g and g.bank or {}) do
-            alts[#alts + 1] = (e.label or BW:Short(owner)) .. " (" .. BW.Money(e.gold or 0) .. ")"
-        end
-        vault.alts:SetText(#alts > 0 and ("Bank alts: " .. table.concat(alts, ", ") .. "  - see List view") or "")
-    end
-
-    local function RefreshList()
-        local rows = B:Search(query)
-        local data = {}
-        for _, row in ipairs(rows) do
-            data[#data + 1] = {
-                icon = C_Item.GetItemIconByID(row.id),
-                text = row.name .. "  |cffffd100x" .. row.total .. "|r   |cff888888" .. table.concat(row.holders, ", ") .. "|r",
-                buttons = { { label = "Request", onClick = function() OpenRequest(row.id) end } },
-                onClick = function() if IsShiftKeyDown() then InsertLink(B.ItemLink(row.id)) end end,
-                tooltip = function(tt) tt:SetItemByID(row.id) end,
-            }
-        end
-        page.list:SetData(data)
     end
 
     function page:Refresh()
         local v = B:Vault()
-        self.view:SetText(listView and "Vault view" or "List view")
         -- officers see every open request; members see their own
         local officer, me, open = B:CanHandle(), BW:Me(), 0
         for _, r in ipairs(B:Requests(false)) do
@@ -868,9 +905,7 @@ local function BuildBank(page)
         self.reqBtn:SetText(open > 0 and string.format("%s |cffffd100(%d open)|r", label, open) or label)
         self.info:SetText("You last scanned the vault " .. BW.Ago(v and v.lastLocalScan) ..
             ". Not updating? Options > Troubleshooting > Last bank scan.")
-        vault:SetShown(not listView)
-        self.list.scroll:SetShown(listView)
-        if listView then RefreshList() else RefreshVault(v) end
+        RefreshVault(v)
         -- nothing to show yet: ask the guild for the vault (once a minute at most)
         if self:IsVisible() and B:VaultIsBlank() then B:RequestVault() end
     end
@@ -937,7 +972,7 @@ local function BuildRequests(page)
     end
 end
 
--- Requests pop-out (opened from the Guild Bank tab, like the notes window)
+-- Requests pop-out (opened from the Bank tab, like the notes window)
 local requestsFrame
 OpenRequestsWindow = function()
     if not requestsFrame then
@@ -1102,7 +1137,7 @@ local CARD_H = 100
 local function BuildRecruit(page)
     local s = R:Settings()
 
-    local title = Label(page, "Recruitment messages", "GameFontNormalLarge")
+    local title = Label(page, "Shouts", "GameFontNormalLarge")
     title:SetPoint("TOPLEFT", 4, -2)
     page.status = Label(page, "", "GameFontHighlightSmall")
     page.status:SetPoint("TOPLEFT", 4, -24)
@@ -1136,6 +1171,7 @@ local function BuildRecruit(page)
 
     -- message cards
     local scroll = CreateFrame("ScrollFrame", nil, page, "UIPanelScrollFrameTemplate")
+    BW.Theme:AutoHideScrollBar(scroll)
     scroll:SetPoint("TOPLEFT", 0, -82)
     scroll:SetPoint("BOTTOMRIGHT", -26, 36)
     local child = CreateFrame("Frame", nil, scroll)
@@ -1235,118 +1271,12 @@ StaticPopupDialogs["BORDERWATCH_EVENT"] = {
     end,
 }
 
----------------------------------------------------------------------------
--- Player notes window (one member at a time)
----------------------------------------------------------------------------
-local notesFrame
-local function OpenNotes(member)
-    if not BW:IsOfficer() then return end
-    local N = BW.Notes
-    if not notesFrame then
-        local f = CreateFrame("Frame", "BorderWatchNotesFrame", UIParent, "BackdropTemplate")
-        BW.Theme:Panel(f, 0.97, true)
-        f:SetSize(470, 460)
-        f:SetPoint("CENTER", 260, 0)
-        f:SetFrameStrata("DIALOG")
-        f:EnableMouse(true)
-        f:SetMovable(true)
-        f:SetClampedToScreen(true)
-        f:RegisterForDrag("LeftButton")
-        f:SetScript("OnDragStart", f.StartMoving)
-        f:SetScript("OnDragStop", f.StopMovingOrSizing)
-        tinsert(UISpecialFrames, "BorderWatchNotesFrame")
-        UI:Scaled(f)
-        f.title = Label(f, "", "GameFontNormalLarge")
-        f.title:SetPoint("TOPLEFT", 16, -14)
-        local private = Label(f, "Private: only officers receive or can see these.", "GameFontDisableSmall")
-        private:SetPoint("TOPLEFT", f.title, "BOTTOMLEFT", 0, -4)
-        local close = BW.Theme:Button(f, "Close", 70, 22)
-        close:SetPoint("TOPRIGHT", -12, -12)
-        close:SetScript("OnClick", function() f:Hide() end)
-
-        local scroll = CreateFrame("ScrollFrame", nil, f, "UIPanelScrollFrameTemplate")
-        scroll:SetPoint("TOPLEFT", 14, -54)
-        scroll:SetPoint("BOTTOMRIGHT", -34, 118)
-        local child = CreateFrame("Frame", nil, scroll)
-        child:SetSize(1, 1)
-        scroll:SetScrollChild(child)
-        scroll:SetScript("OnSizeChanged", function(_, w) child:SetWidth(w) end)
-        f.child, f.cards = child, {}
-        f.empty = Label(f, "No notes yet.", "GameFontDisable")
-        f.empty:SetPoint("TOP", scroll, "TOP", 0, -30)
-
-        local box = CreateFrame("Frame", nil, f, "BackdropTemplate")
-        BW.Theme:Panel(box, 0.6)
-        box:SetPoint("BOTTOMLEFT", 14, 44)
-        box:SetPoint("BOTTOMRIGHT", -14, 44)
-        box:SetHeight(66)
-        local eb = CreateFrame("EditBox", nil, box)
-        eb:SetMultiLine(true)
-        eb:SetAutoFocus(false)
-        eb:SetFontObject(ChatFontNormal)
-        eb:SetMaxLetters(N.MAX_LEN)
-        eb:SetPoint("TOPLEFT", 8, -8)
-        eb:SetPoint("BOTTOMRIGHT", -8, 8)
-        eb:SetScript("OnEscapePressed", eb.ClearFocus)
-        box:EnableMouse(true)
-        box:SetScript("OnMouseDown", function() eb:SetFocus() end)
-        f.eb = eb
-        f.count = Label(f, "", "GameFontDisableSmall")
-        f.count:SetPoint("BOTTOMLEFT", 18, 20)
-        eb:SetScript("OnTextChanged", function(self) f.count:SetText(#self:GetText() .. " / " .. N.MAX_LEN) end)
-        local add = BW.Theme:Button(f, "Add note", 100, 24)
-        add:SetPoint("BOTTOMRIGHT", -14, 12)
-        add:SetScript("OnClick", function()
-            N:Add(f.member, eb:GetText())
-            eb:SetText("")
-            eb:ClearFocus()
-        end)
-
-        function f:Refresh()
-            if not self:IsShown() or not self.member then return end
-            self.title:SetText("Player notes: " .. BW:ColorName(self.member))
-            local notes = N:For(self.member)
-            local y = 0
-            for i, n in ipairs(notes) do
-                local c = self.cards[i]
-                if not c then
-                    c = CreateFrame("Frame", nil, self.child, "BackdropTemplate")
-                    BW.Theme:Panel(c, 0.35)
-                    c.meta = Label(c, "", "GameFontDisableSmall")
-                    c.meta:SetPoint("TOPLEFT", 8, -6)
-                    c.text = Label(c, "", "GameFontHighlight")
-                    c.text:SetPoint("TOPLEFT", 8, -22)
-                    c.text:SetWordWrap(true)
-                    c.del = BW.Theme:Button(c, "Delete", 60, 18)
-                    c.del:SetPoint("TOPRIGHT", -6, -4)
-                    self.cards[i] = c
-                end
-                c:ClearAllPoints()
-                c:SetPoint("TOPLEFT", 0, -y)
-                c:SetPoint("RIGHT", self.child, "RIGHT")
-                c.text:SetWidth(math.max(100, (self.child:GetWidth() or 400) - 16))
-                c.meta:SetText(BW:ColorName(n.by or "?") .. "  |cff888888" .. date("%m/%d/%Y %I:%M %p", n.t) .. "|r")
-                c.text:SetText(n.text)
-                local h = (c.text:GetStringHeight() or 14) + 32
-                c:SetHeight(h)
-                c.del:SetScript("OnClick", function() N:Delete(self.member, n.id) end)
-                c:Show()
-                y = y + h + 6
-            end
-            for i = #notes + 1, #self.cards do self.cards[i]:Hide() end
-            self.child:SetHeight(math.max(1, y))
-            self.empty:SetShown(#notes == 0)
-        end
-        notesFrame = f
-        BW:Listen("NOTES_CHANGED", function() f:Refresh() end)
-        BW:Listen("ROSTER_CHANGED", function() if not BW:IsOfficer() then f:Hide() end end)
-    end
-    notesFrame.member = member
-    notesFrame.eb:SetText("")
-    notesFrame:Show()
-    notesFrame:Refresh()
-end
+-- Player notes are one note per member, edited in a popup like Blizzard's
+-- notes (Notes.lua). Kept under the old name for anything still calling it.
+local function OpenNotes(member) BW.Notes:Edit(member) end
 UI.OpenNotes = OpenNotes -- (the Roster pop-out has a button for it)
+-- shared building blocks for pages built in other files (Officers.lua)
+UI.lib = { Label = Label, MakeList = MakeList, Dropdown = Dropdown, BuildRecruit = BuildRecruit }
 
 ---------------------------------------------------------------------------
 -- Promotions page: Members / Events / Player notes
@@ -1474,14 +1404,14 @@ local function BuildMembersView(page, view)
         d.events[i] = cb
     end
 
-    -- section: player notes (officers only; the Roster pop-out shows the same notes)
-    d.notesHeader = Label(d, "Player notes", "GameFontNormal")
+    -- section: player note (officers only; the same note as the Roster panel)
+    d.notesHeader = Label(d, "Player note", "GameFontNormal")
     d.notesHeader:SetPoint("BOTTOMLEFT", 10, 34)
     d.notesPreview = Label(d, "", "GameFontHighlightSmall")
     d.notesPreview:SetPoint("BOTTOMLEFT", 10, 14)
     d.notesPreview:SetPoint("RIGHT", d, "RIGHT", -130, 0)
     d.notesPreview:SetWordWrap(false)
-    d.notesBtn = BW.Theme:Button(d, "Open notes", 110, 22)
+    d.notesBtn = BW.Theme:Button(d, "Edit note", 110, 22)
     d.notesBtn:SetPoint("BOTTOMRIGHT", -10, 10)
     d.notesBtn:SetScript("OnClick", function() if selected then OpenNotes(selected) end end)
 
@@ -1526,7 +1456,7 @@ local function BuildMembersView(page, view)
         local options = p.cfg and p.cfg.next or {}
         local goalText = rec.target or (#options == 1 and options[1]) or nil
         local canPick = #options > 1 and (officer or selected == me)
-        local fits = (p.rank == "Grunt" or #options > 1) and Pr:SuggestedPath(selected) or nil
+        local fits = #options > 1 and Pr:SuggestedPath(selected, options) or nil
         if #options > 1 then
             d.goal:SetText("Promotion path: " .. (goalText and ("|cff4fc3f7" .. goalText .. "|r")
                 or "|cffff9933not chosen yet|r") ..
@@ -1637,12 +1567,10 @@ local function BuildMembersView(page, view)
         end
 
         if officer then
-            local notes = BW.Notes:For(selected)
-            d.notesHeader:SetText("Player notes  |cff888888(" .. #notes .. ")|r")
-            d.notesPreview:SetText(#notes > 0
-                and ("|cff888888" .. BW:Short(notes[1].by or "?") .. ":|r " .. notes[1].text)
-                or "|cff888888No notes yet.|r")
-            d.notesBtn:SetText(#notes > 0 and "Open notes" or "Add a note")
+            local n = BW.Notes:Get(selected)
+            d.notesHeader:SetText("Player note")
+            d.notesPreview:SetText(n and n.text:gsub("|", "||") or "|cff888888(none)|r")
+            d.notesBtn:SetText(n and "Edit note" or "Add a note")
         end
     end
 
@@ -1813,73 +1741,47 @@ local function BuildEventsView(page, view)
     end
 end
 
-local function BuildNotesView(page, view)
-    local title = Label(view, "Player notes", "GameFontNormalLarge")
-    title:SetPoint("TOPLEFT", 4, -2)
-    local hint = Label(view, "Private to officers. Click a member to read or add notes; for new ones, use Open notes in the Members view.", "GameFontDisableSmall")
-    hint:SetPoint("TOPLEFT", 4, -24)
-    view.list = MakeList(view, 24)
-    view.list.scroll:SetPoint("TOPLEFT", 0, -44)
-    view.list.scroll:SetPoint("BOTTOMRIGHT", -26, 0)
-
-    function view:Refresh()
-        local data = {}
-        if BW:IsOfficer() then
-            for _, m in ipairs(BW.Notes:Members()) do
-                local r = BW.roster[m.member]
-                data[#data + 1] = {
-                    text = string.format("%s  |cff888888%s  -  %d note%s, latest %s:|r %s",
-                        BW:ColorName(m.member), r and r.rankName or "not in guild", m.count, m.count == 1 and "" or "s",
-                        BW.Ago(m.latest.t), m.latest.text),
-                    buttons = { { label = "Open", onClick = function() OpenNotes(m.member) end } },
-                    onClick = function() OpenNotes(m.member) end,
-                }
-            end
-        end
-        if #data == 0 then data[1] = { text = "|cff888888No notes yet.|r" } end
-        self.list:SetData(data)
-    end
-end
-
-local function BuildPromotions(page)
-    local views, tabs, current = {}, {}, "members"
-    local defs = {
-        { key = "members", label = "Members", memberLabel = "My progress", build = BuildMembersView },
-        { key = "events", label = "Events", build = BuildEventsView },
-        { key = "notes", label = "Player notes", build = BuildNotesView, officer = true },
-    }
-    for i, def in ipairs(defs) do
-        local b = BW.Theme:Button(page, def.label, 120, 20)
-        b:SetPoint("TOPLEFT", (i - 1) * 124, 0)
-        b:SetScript("OnClick", function() current = def.key; page:Refresh() end)
-        tabs[def.key] = b
-        local v = CreateFrame("Frame", nil, page)
-        v:SetPoint("TOPLEFT", 0, -28)
-        v:SetPoint("BOTTOMRIGHT")
-        v:Hide()
-        def.build(page, v)
-        views[def.key] = v
-    end
-    page.views = views -- (used by the test suite)
-    page.tabs = tabs
-    function page:ShowView(key) -- (used by the welcome tour)
-        if views[key] then current = key; page:Refresh() end
-    end
-
-    function page:Refresh()
-        local officer = BW:IsOfficer()
-        if current == "notes" and not officer then current = "members" end
-        for _, def in ipairs(defs) do
-            tabs[def.key]:SetShown(officer or not def.officer)
-            tabs[def.key]:SetText((not officer and def.memberLabel) or def.label)
-            BW.Theme:SetSelected(tabs[def.key], def.key == current)
-            views[def.key]:SetShown(def.key == current)
-        end
-        views[current]:Refresh()
-    end
-end
-
 BW:Listen("NOTES_CHANGED", function() BW:Debounce("uirefresh", 0.2, function() BW.UI:Refresh() end) end)
+
+-- Promotions (Members) is a view on the Officers tab; members see their own
+-- checklist in the My Rank window (Roster tab, next to the search box).
+UI.lib.BuildMembersView = BuildMembersView
+UI.lib.BuildEventsView = BuildEventsView
+
+local myRank
+function UI:OpenMyRank()
+    if not myRank then
+        local f = CreateFrame("Frame", "BorderWatchMyRankFrame", UIParent, "BackdropTemplate")
+        BW.Theme:Panel(f, 0.97, true)
+        f:SetSize(760, 450)
+        f:SetPoint("CENTER", 0, 40)
+        f:SetFrameStrata("DIALOG")
+        f:EnableMouse(true)
+        f:SetMovable(true)
+        f:SetClampedToScreen(true)
+        f:RegisterForDrag("LeftButton")
+        f:SetScript("OnDragStart", f.StartMoving)
+        f:SetScript("OnDragStop", f.StopMovingOrSizing)
+        f:Hide()
+        tinsert(UISpecialFrames, "BorderWatchMyRankFrame")
+        UI:Scaled(f)
+        local title = Label(f, "My Rank", "GameFontNormalLarge")
+        title:SetPoint("TOPLEFT", 16, -14)
+        local close = BW.Theme:Button(f, "Close", 70, 22)
+        close:SetPoint("TOPRIGHT", -12, -10)
+        close:SetScript("OnClick", function() f:Hide() end)
+        local v = CreateFrame("Frame", nil, f)
+        v:SetPoint("TOPLEFT", 14, -42)
+        v:SetPoint("BOTTOMRIGHT", -14, 14)
+        BuildMembersView(v, v)
+        f.view = v
+        f:SetScript("OnShow", function() v:Refresh() end)
+        BW:Listen("PROMOS_CHANGED", function() if f:IsShown() then v:Refresh() end end)
+        myRank = f
+    end
+    myRank:Show()
+    myRank.view:Refresh()
+end
 
 ---------------------------------------------------------------------------
 -- Home: Overview (MOTD, guild info, online roster, upcoming events) and
@@ -1890,6 +1792,7 @@ local function TextBox(parent, font)
     local box = CreateFrame("Frame", nil, parent, "BackdropTemplate")
     BW.Theme:Panel(box, 0.35)
     local sf = CreateFrame("ScrollFrame", nil, box, "UIPanelScrollFrameTemplate")
+    BW.Theme:AutoHideScrollBar(sf)
     sf:SetPoint("TOPLEFT", 8, -8)
     sf:SetPoint("BOTTOMRIGHT", -28, 8)
     local child = CreateFrame("Frame", nil, sf)
@@ -1917,6 +1820,7 @@ local function HtmlBox(parent)
     local box = CreateFrame("Frame", nil, parent, "BackdropTemplate")
     BW.Theme:Panel(box, 0.35)
     local sf = CreateFrame("ScrollFrame", nil, box, "UIPanelScrollFrameTemplate")
+    BW.Theme:AutoHideScrollBar(sf)
     sf:SetPoint("TOPLEFT", 10, -10)
     sf:SetPoint("BOTTOMRIGHT", -28, 10)
     local ok, html = pcall(CreateFrame, "SimpleHTML", nil, sf)
@@ -2023,12 +1927,29 @@ local function BuildOverview(page, view)
         local info = D.GuildInfoText()
         self.info:SetText(info ~= "" and info or "|cff888888No guild information set.|r")
 
-        -- upcoming calendar events
+        -- upcoming events: Border Watch's schedule first, then the guild calendar
         local rows = {}
+        for _, e in ipairs(BW.Events:Upcoming()) do
+            if #rows >= 8 then break end
+            if not e.cancelled then
+                local mine = BW.Events:MyStatus(e.id)
+                rows[#rows + 1] = {
+                    text = string.format("|cffffd100%s|r  %s%s", date("%a %b %d  %I:%M %p", e.t), e.title:gsub("|", "||"),
+                        mine and ("  |cff888888(" .. BW.Events.STATUS[mine] .. ")|r") or ""),
+                    onClick = function() BW.EventsUI:Show(e.id) end,
+                    tooltip = function(tt)
+                        tt:AddLine(e.title)
+                        tt:AddLine(date("%A %B %d, %I:%M %p", e.t), 0.7, 0.7, 0.7)
+                        if e.location ~= "" then tt:AddLine(e.location, 0.7, 0.7, 0.7) end
+                        tt:AddLine("Click for details and to sign up", 0.5, 0.8, 1)
+                    end,
+                }
+            end
+        end
         if Cal:Available() then
             if time() - (Cal.scanned or 0) > 60 then Cal:Request() end
-            for i, e in ipairs(Cal:Upcoming()) do
-                if i > 8 then break end
+            for _, e in ipairs(Cal:Upcoming()) do
+                if #rows >= 8 then break end
                 rows[#rows + 1] = {
                     text = string.format("|cffffd100%s|r  %s", date("%a %b %d  %I:%M %p", e.t), e.title),
                     onClick = function() Cal:OpenBlizzardCalendar() end,
@@ -2055,18 +1976,16 @@ local function BuildOverview(page, view)
         end)
         self.onlineTitle:SetText("Online  |cff888888" .. #online .. " / " .. total .. "|r")
         local list = {}
-        local TRP = BW.TRP3
         for _, o in ipairs(online) do
             list[#list + 1] = {
                 text = BW:ColorName(o.name):gsub("|T.-|t", "") .. "  |cff888888" .. tostring(o.r.rankName or "") .. "|r",
-                onClick = function() Whisper(o.name) end,
-                onRightClick = function() BW.Roster:OpenMember(o.name) end,
+                onClick = function() BW.Roster:OpenMember(o.name) end,
+                onRightClick = function() Whisper(o.name) end,
                 tooltip = function(tt)
                     tt:AddLine(BW:ColorName(o.name))
                     tt:AddLine(string.format("%s  -  level %s", tostring(o.r.rankName or "?"), tostring(o.r.level or "?")), 1, 1, 1)
                     if o.r.zone then tt:AddLine(o.r.zone, 0.7, 0.7, 0.7) end
-                    tt:AddLine("Click to whisper, right-click for details", 0.5, 0.8, 1)
-                    if TRP:Available() then TRP:AddTooltip(tt, o.name) end
+                    tt:AddLine("Click for details, right-click to whisper", 0.5, 0.8, 1)
                 end,
             }
         end
@@ -2154,6 +2073,7 @@ local function BuildDocView(key, title)
         box:SetPoint("TOPLEFT", 0, -58)
         box:SetPoint("BOTTOMRIGHT")
         local sf = CreateFrame("ScrollFrame", nil, box, "UIPanelScrollFrameTemplate")
+        BW.Theme:AutoHideScrollBar(sf)
         sf:SetPoint("TOPLEFT", 8, -8)
         sf:SetPoint("BOTTOMRIGHT", -28, 8)
         local eb = CreateFrame("EditBox", nil, sf)
@@ -2214,7 +2134,6 @@ local function BuildHome(page)
         { key = "overview", label = "Overview", build = BuildOverview },
         { key = "rules", label = "Guild Rules", build = BuildDocView("rules", "Guild Rules") },
         { key = "ranks", label = "Ranks Info", build = BuildDocView("ranks", "Ranks Info") },
-        { key = "events", label = "Events Info", build = BuildDocView("events", "Events Info") },
     }
     for i, def in ipairs(defs) do
         local b = BW.Theme:Button(page, def.label, 120, 20)
@@ -2264,6 +2183,7 @@ local function Section(parent, text, x, y)
     line:SetHeight(1)
     line:SetPoint("TOPLEFT", l, "BOTTOMLEFT", 0, -3)
     line:SetWidth(350)
+    l.line = line
     return l
 end
 
@@ -2295,6 +2215,11 @@ local function Stepper(parent, label, x, y, onStep)
     return value
 end
 
+function UI.GuildWindowMinimized()
+    local v = GetCVar and GetCVar("miniCommunitiesFrame")
+    return v == "1"
+end
+
 local function BuildSettings(page)
     local T = BW.Theme
     local L, R2 = 4, 392 -- column x positions
@@ -2309,10 +2234,21 @@ local function BuildSettings(page)
     end, function() return T.list end, function(name) return T.labels[name] or name end)
     page.theme:SetPoint("LEFT", themeLabel, "RIGHT", 10, 0)
     page.scaleValue = Stepper(page, "Window scale:", L, -64, function(d) UI:SetScale(UI:Scale() + d) end)
-
-    Section(page, "Guild window", L, -98)
-    ticks[#ticks + 1] = Tick(page, "Open beside the guild window (J) and close with it", L, -120,
+    ticks[#ticks + 1] = Tick(page, "Open beside the guild window (J) and close with it", L, -90,
         function() return BW.db.dock end, function(v) UI:SetDock(v) end)
+    -- Blizzard's guild window remembers minimized / maximized in a setting
+    -- (miniCommunitiesFrame) and applies it whenever it opens. Changing the
+    -- setting is all this does, so it can't upset the guild window itself.
+    local gwLabel = Label(page, "Guild window size:", "GameFontHighlightSmall")
+    gwLabel:SetPoint("TOPLEFT", L, -122)
+    page.gwSize = T:Button(page, "", 100, 22)
+    page.gwSize:SetPoint("LEFT", gwLabel, "RIGHT", 10, 0)
+    page.gwSize:SetScript("OnClick", function()
+        SetCVar("miniCommunitiesFrame", UI.GuildWindowMinimized() and "0" or "1")
+        page:Refresh()
+    end)
+    page.gwHint = Label(page, "", "GameFontDisableSmall")
+    page.gwHint:SetPoint("LEFT", page.gwSize, "RIGHT", 8, 0)
 
     Section(page, "Sync", L, -156)
     page.syncBtn = T:Button(page, "Sync now", 130, 22)
@@ -2327,41 +2263,32 @@ local function BuildSettings(page)
     page.syncInfo:SetPoint("TOPLEFT", page.syncBtn, "BOTTOMLEFT", 2, -6)
     page.syncInfo:SetWidth(350)
 
-    Section(page, "Notifications", L, -254)
-    page.sizeValue = Stepper(page, "Size:", L, -282, function(d)
+    Section(page, "Notifications", L, -240)
+    page.sizeValue = Stepper(page, "Size:", L, -268, function(d)
         BW.Notify:SetScale(BW.Notify:Settings().scale + d)
         page:Refresh()
     end)
-    ticks[#ticks + 1] = Tick(page, "Unlock: show the anchor so you can drag notifications into place", L, -308,
-        function() return BW.Notify:Settings().unlocked end, function(v) BW.Notify:SetUnlocked(v) end)
-    local test = T:Button(page, "Test notification", 130, 22)
-    test:SetPoint("TOPLEFT", L, -338)
+    -- Unlock shows the anchor so you can drag notifications into place
+    page.unlock = T:Button(page, "Unlock position", 116, 22)
+    page.unlock:SetPoint("TOPLEFT", L, -296)
+    page.unlock:SetScript("OnClick", function()
+        BW.Notify:SetUnlocked(not BW.Notify:Settings().unlocked)
+        page:Refresh()
+    end)
+    local test = T:Button(page, "Test", 70, 22)
+    test:SetPoint("LEFT", page.unlock, "RIGHT", 6, 0)
     test:SetScript("OnClick", function() BW.Notify:Test() end)
-    local reset = T:Button(page, "Reset position", 120, 22)
+    local reset = T:Button(page, "Reset position", 116, 22)
     reset:SetPoint("LEFT", test, "RIGHT", 6, 0)
     reset:SetScript("OnClick", function() BW.Notify:ResetPosition() end)
 
     ---------------- right column
-    Section(page, "Integrations", R2, -4)
-    page.trpTick = Tick(page, "Total RP 3 integration", R2, -26,
-        function() return BW.TRP3:Installed() and BW.TRP3:Enabled() end,
-        function(v) BW.db.trp3Disabled = (not v) or nil; BW.TRP3:Invalidate(); BW:Fire("TRP3_CHANGED") end)
-    ticks[#ticks + 1] = page.trpTick
-    page.trpInfo = Label(page, "", "GameFontDisableSmall")
-    page.trpInfo:SetPoint("TOPLEFT", R2 + 22, -52)
-    page.trpInfo:SetWidth(326)
-    page.trpInfo:SetWordWrap(true)
-
-    Section(page, "Guild bank", R2, -92)
-    ticks[#ticks + 1] = Tick(page, "This character is a guild bank alt", R2, -114,
-        function() return BW.Bank:IsBankAlt() end, function(v) BW.Bank:SetBankAlt(v) end)
-
-    page.officerHead = Section(page, "Officers", R2, -150)
+    page.officerHead = Section(page, "Officers", R2, -4)
     page.officerTicks = {}
-    page.officerTicks[1] = Tick(page, "Open bank requests automatically at the bank", R2, -172,
+    page.officerTicks[1] = Tick(page, "Open bank requests automatically at the bank", R2, -26,
         function() return BW.db.autoRequests ~= false end, function(v) BW.db.autoRequests = v end)
     local rs = BW.db.recruit
-    page.officerTicks[2] = Tick(page, "Recruitment reminders every", R2, -198,
+    page.officerTicks[2] = Tick(page, "Recruitment reminders every", R2, -52,
         function() return rs.remind end, function(v) rs.remind = v end)
     page.interval = CreateFrame("EditBox", nil, page, "InputBoxTemplate")
     page.interval:SetSize(34, 18)
@@ -2377,7 +2304,7 @@ local function BuildSettings(page)
     page.intervalMin:SetPoint("LEFT", page.interval, "RIGHT", 6, 0)
     -- backup for guilds whose rank names don't match Ranks.lua
     page.rankLabel = Label(page, "Also count ranks 0 to", "GameFontHighlightSmall")
-    page.rankLabel:SetPoint("TOPLEFT", R2 + 2, -230)
+    page.rankLabel:SetPoint("TOPLEFT", R2 + 2, -84)
     page.rankBox = CreateFrame("EditBox", nil, page, "InputBoxTemplate")
     page.rankBox:SetSize(26, 18)
     page.rankBox:SetAutoFocus(false)
@@ -2392,29 +2319,36 @@ local function BuildSettings(page)
     page.rankTail = Label(page, "as officers (0 = Guild Master)", "GameFontHighlightSmall")
     page.rankTail:SetPoint("LEFT", page.rankBox, "RIGHT", 6, 0)
     for _, cb in ipairs(page.officerTicks) do ticks[#ticks + 1] = cb end
-    page.notOfficer = Label(page, "|cff888888Officer options show here for officers.|r", "GameFontHighlightSmall")
-    page.notOfficer:SetPoint("TOPLEFT", R2, -176)
+    page.officerParts = { page.officerHead, page.officerHead.line, page.interval, page.intervalMin,
+        page.rankLabel, page.rankBox, page.rankTail }
 
-    Section(page, "Help", R2, -262)
+    -- Help and Troubleshooting move up when the Officers section is hidden
+    page.helpHead = Section(page, "Help", R2, -116)
     local tour = T:Button(page, "Take the tour", 130, 22)
-    tour:SetPoint("TOPLEFT", R2, -284)
+    tour:SetPoint("TOPLEFT", R2, -138)
+    page.tour = tour
     tour:SetScript("OnClick", function() BW.Onboarding:Start() end)
     local cmds = Label(page, "|cffffd100/bbw|r  open or close Border Watch\n|cffffd100/bbw options|r  open this page\n|cffffd100/bbw help|r  list all commands", "GameFontHighlightSmall")
     cmds:SetPoint("TOPLEFT", tour, "BOTTOMLEFT", 2, -6)
     cmds:SetJustifyH("LEFT")
     cmds:SetSpacing(2)
 
-    Section(page, "Troubleshooting", R2, -366)
+    page.troubleHead = Section(page, "Troubleshooting", R2, -220)
     local function Small(text, w, onClick, anchor, dx, y)
         local b = T:Button(page, text, w, 22)
         if anchor then b:SetPoint("LEFT", anchor, "RIGHT", dx or 6, 0) else b:SetPoint("TOPLEFT", R2, y) end
         b:SetScript("OnClick", onClick)
         return b
     end
-    local status = Small("Sync status", 110, function() BW:PrintStatus() end, nil, nil, -390)
+    local status = Small("Sync status", 110, function() BW:PrintStatus() end, nil, nil, -244)
     local cal = Small("Check calendar", 116, function() BW.Calendar:PrintStatus() end, status)
     Small("Last bank scan", 110, function() BW.Bank:PrintVaultLog() end, cal)
-    Small("Reset profession data", 170, function() StaticPopup_Show("BORDERWATCH_RESETPROFS") end, nil, nil, -420)
+    local resetProfs = Small("Reset profession data", 170, function() StaticPopup_Show("BORDERWATCH_RESETPROFS") end, nil, nil, -274)
+    function page:PlaceLower(up)
+        local function At(w, y) w:ClearAllPoints(); w:SetPoint("TOPLEFT", R2, y + up) end
+        At(self.helpHead, -116); At(self.tour, -138)
+        At(self.troubleHead, -220); At(status, -244); At(resetProfs, -274)
+    end
 
     function page:Refresh()
         for _, cb in ipairs(ticks) do cb:SetChecked(cb.get() and true or false) end
@@ -2422,19 +2356,17 @@ local function BuildSettings(page)
         self.scaleValue:SetText(math.floor(UI:Scale() * 100 + 0.5) .. "%")
         self.sizeValue:SetText(math.floor(BW.Notify:Settings().scale * 100 + 0.5) .. "%")
 
-        -- Total RP 3: always listed; locked when it isn't installed
-        local installed = BW.TRP3:Installed()
-        self.trpTick:SetEnabled(installed)
-        self.trpTick.label:SetFontObject(installed and GameFontHighlightSmall or GameFontDisableSmall)
-        self.trpInfo:SetText(installed
-            and (BW.TRP3:Enabled() and "Total RP 3 detected. The Roster pop-out shows a TRP Profile button."
-                or "Total RP 3 detected, integration is off.")
-            or "Total RP 3 not detected. Install it to unlock this option.")
-
         local officer = BW:IsOfficer()
         for _, cb in ipairs(self.officerTicks) do cb:SetShown(officer); cb.label:SetShown(officer) end
-        for _, w in ipairs({ self.interval, self.intervalMin, self.rankLabel, self.rankBox, self.rankTail }) do w:SetShown(officer) end
-        self.notOfficer:SetShown(not officer)
+        for _, w in ipairs(self.officerParts) do w:SetShown(officer) end
+        self:PlaceLower(officer and 0 or 112)
+        self.unlock:SetText(BW.Notify:Settings().unlocked and "Lock position" or "Unlock position")
+        local known = GetCVar and GetCVar("miniCommunitiesFrame") ~= nil
+        self.gwSize:SetEnabled(known)
+        self.gwSize:SetText(UI.GuildWindowMinimized() and "Minimized" or "Maximized")
+        local gw = _G.CommunitiesFrame
+        self.gwHint:SetText(not known and "not available in this client"
+            or (gw and gw:IsShown() and "applies next time it opens") or "")
         if not self.interval:HasFocus() then self.interval:SetText(tostring(rs.interval or 20)) end
         if not self.rankBox:HasFocus() then self.rankBox:SetText(tostring(BW.db.officerRank or 2)) end
 
@@ -2469,10 +2401,10 @@ end
 local TABS = {
     { key = "home",     label = "Home",        build = BuildHome },
     { key = "roster",   label = "Roster",      build = function(page) BW.Roster:BuildPage(page) end },
-    { key = "prof",     label = "Professions", build = BuildProfessions },
-    { key = "bank",     label = "Guild Bank",  build = BuildBank },
-    { key = "recruit",  label = "Recruitment", build = BuildRecruit, officer = true },
-    { key = "promos",   label = "Promotions",  build = BuildPromotions },
+    { key = "events",   label = "Events",      build = function(page) BW.EventsUI:BuildPage(page) end },
+    { key = "prof",     label = "Crafting",    build = BuildProfessions },
+    { key = "bank",     label = "Bank",        build = BuildBank },
+    { key = "officers", label = "Officers",    build = function(page) BW.OfficerUI:BuildPage(page) end, officer = true },
 }
 
 -- Window scale: 70% to 150% in steps of 10%. Pop-out windows follow it.
@@ -2599,7 +2531,17 @@ local function CanSee(key)
     return false
 end
 
-function UI:ShowPage(key)
+-- Old page names: Recruitment and Promotions are views on the Officers tab
+-- now (members see their own checklist in the My Rank window).
+local MOVED = { recruit = { "officers", "recruit" }, promos = { "officers", "promos" } }
+function UI:ShowPage(key, view)
+    if MOVED[key] then
+        key, view = MOVED[key][1], view or MOVED[key][2]
+        if not BW:IsOfficer() then
+            if key == "officers" and view == "promos" then return UI:OpenMyRank() end
+            key, view = "home", nil
+        end
+    end
     if not CanSee(key) then key = "home" end
     if key == "settings" and self.current ~= "settings" then self.prevPage = self.current end
     if key == "bank" and self.current ~= "bank" then AutoOpenRequests() end
@@ -2608,6 +2550,7 @@ function UI:ShowPage(key)
         page:SetShown(k == key)
         if self.frame.tabs[k] then BW.Theme:SetSelected(self.frame.tabs[k], k == key) end
     end
+    if view and pages[key] and pages[key].ShowView then pages[key]:ShowView(view) end
     self:Refresh()
 end
 
@@ -2832,6 +2775,6 @@ end
 local function QueueRefresh()
     BW:Debounce("uirefresh", 0.2, function() UI:Refresh() end)
 end
-for _, msg in ipairs({ "DOCS_CHANGED", "COOLDOWNS_CHANGED", "SCHEDULE_CHANGED", "SETTINGS_CHANGED", "PROFS_CHANGED", "BANK_CHANGED", "REQUESTS_CHANGED", "RECRUIT_CHANGED", "ROSTER_CHANGED", "PROMOS_CHANGED", "TRP3_CHANGED" }) do
+for _, msg in ipairs({ "DOCS_CHANGED", "COOLDOWNS_CHANGED", "SCHEDULE_CHANGED", "SETTINGS_CHANGED", "PROFS_CHANGED", "BANK_CHANGED", "REQUESTS_CHANGED", "RECRUIT_CHANGED", "ROSTER_CHANGED", "PROMOS_CHANGED" }) do
     BW:Listen(msg, QueueRefresh)
 end

@@ -2,18 +2,23 @@
 
 A small guild addon for WoW Forever.
 
-- **Home**: message of the day, guild information, who's online, upcoming events, plus Guild Rules, Ranks Info and Events Info pages that officers can edit.
-
-- **Roster**: Blizzard's guild roster rebuilt inside Border Watch: name, level, class, rank, zone, note and last online, with sortable columns, search and a Show offline toggle. Click a member for the pop-out: public and officer notes (read only, the game won't let addons change them), whisper, invite, their Border Watch professions, their Player notes (officers) and their Total RP 3 profile. Promote, demote and remove stay in Blizzard's guild window (the **Guild window** button opens it).
-- **Total RP 3** (optional): if you have Total RP 3, the Roster pop-out has a **TRP Profile** button that opens the member's roleplay profile in Total RP 3's own window. **Request TRP** asks an online member for their profile if you haven't seen it yet. Border Watch only reads what Total RP 3 already has on your computer.
-- **Professions**: grouped by profession, with the highest skill listed first. Click a header to fold it. Opening a profession window shares your recipes. Search a recipe name, or a profession name, to see who can craft it. **Recipes** lists everything a member knows, and **Open** shows their actual profession window, the same as clicking their profession link in chat.
-- **Guild Bank**: a copy of the real guild vault, with the same tabs and the same 98-slot grid. It updates whenever anyone with the addon opens the vault. Search fades out non-matching slots. Click an item to request it, or shift-click to link it. List view gives a searchable list that also covers bank alts.
-- **Requests**: inside the Guild Bank tab. Click an item in the vault, or use + New request in the requests window. Officers open **Requests** to mark requests done or denied. Members open **My requests** to see or cancel their own.
-- **Promotions**: three sections.
-  - **Members**: a checklist for every member, built from the rank sheet. Day counts and event attendance are tracked automatically. Officers tick off RP events, Discord, council votes and similar items, and can adjust the counters with +/-. Members pick the rank they're going for, and a "Ready only" filter shows who can be promoted.
-  - **Events**: upcoming guild events from the in-game calendar (sign up in the calendar). Officers press **Log event** to record whoever is in their party or raid, and that counts toward promotions. Logged attendance is listed below.
-  - **Player notes** (officers only): timestamped notes per member, each opened in its own window. The same notes also show in the Roster pop-out, and you can add or delete them from either place. These go out only over the guild's officer channel, so they never reach a non-officer's computer.
-- **Recruitment** (officers only): preset messages shared among officers. Officers can add, edit, delete and post them. Post sends the message straight to the channel from your click, like a macro. Each channel has its own 5-minute cooldown, shared across the guild. Zone channels count per zone, so General in the Barrens and General in Orgrimmar are tracked separately. Pick a channel from the dropdown, then hit Post on a message or Post next message to rotate through them. A reminder pops up on a timer, and when anyone posts, everyone's timer resets.
+- **Home**: message of the day, guild information, who's online (click a name for their details, right-click to whisper), upcoming events, plus Guild Rules and Ranks Info pages that officers can edit.
+- **Roster**: Blizzard's guild roster rebuilt inside Border Watch: name, level, class, rank, zone, note and last online, with sortable columns, search and a Show offline toggle. Click a member for their details, in a narrow panel docked beside the Border Watch window (like the guild window's own member details): zone, rank, last online, public and officer notes (read only, the game won't let addons change them), their Border Watch professions, Whisper and Invite, and for officers a **Player note** (one private note per member, shown and edited like the two notes above: click it to edit; only officers can see it, and it's sent only over the officer channel) and their **Strikes**. Promote, demote and remove are done in Blizzard's guild window (J).
+  - **My Rank** (members), next to the search box: your checklist for the next rank. Day counts and event attendance are tracked automatically, and you pick the rank you're going for.
+- **Events**: the guild's schedule, for everyone.
+  - **Information**: what each kind of guild event is (Patrol Night, Raid Night, Ring of Honor, Camp Social and the promotion events to start with): type, length, usual location, requirements and a description. Officers create, edit and order them (Move up / Move down), and **Schedule** an event from one, then fill in that night's details.
+  - **Upcoming**: click an event for when and where it is, who's hosting, the details for that night and what kind of event it is, and who's coming. Sign up with **Going**, **Maybe** or **Can't go**; you get a reminder 15 minutes before events you signed up for. Guild calendar events are listed too. Officers schedule events, edit or cancel them, and **Log attendance** from the Going list (it counts toward promotions).
+  - **Attendance** (officers): logged attendance, and logging from the in-game calendar.
+- **Crafting**: guild professions, grouped by profession, with the highest skill listed first. Click a header to fold it. Opening a profession window shares your recipes. Search a recipe name, or a profession name, to see who can craft it. **Recipes** lists everything a member knows, and **Open** shows their actual profession window, the same as clicking their profession link in chat.
+- **Bank**: a copy of the real guild vault, laid out like Blizzard's guild bank: tab buttons along the top (hover for the name), the tab's name in a banner, and the same 98-slot grid. It updates whenever anyone with the addon opens the vault. Search fades out non-matching slots. Click an item to request it, or shift-click to link it.
+  - **Requests**: click an item in the vault, or use + New request in the requests window. Officers open **Requests** to mark requests done or denied. Members open **My requests** to see or cancel their own.
+- **Officers** (officers only): everything for running the guild.
+  - **Recruitment**, in two parts:
+    - **Shouts**: preset recruitment messages shared among officers, who can add, edit, delete and post them. Post sends the message straight to the channel from your click, like a macro. Each channel has its own 5-minute cooldown, shared across the guild (zone channels count per zone). Pick a channel, then hit Post on a message or Post next message to rotate through them. A reminder pops up on a timer, and when anyone posts, everyone's timer resets.
+    - **Welcome**: a shared list of welcome messages. When someone joins, officers get a popup to welcome them in guild chat with the next message ({name} = the new member). Once one officer has welcomed them, everyone else's popup closes. Each officer can turn the popup off.
+  - **Promotions**: a checklist for every member, built from your guild's rank setup. **Edit ranks...** opens the rank editor (see *Ranks and requirements* below). Officers tick off Discord, council votes and similar items, adjust counters with +/-, and pick a member's path. "Ready only" shows who can be promoted.
+  - **Rulebreakers**: log a rule strike against a member (which rule, and what happened; only rules 1-4 can be picked, set in `Ranks.lua`). At 3 strikes Border Watch offers **Remove + blacklist**, which removes them from the guild from your click (like typing /gremove) and adds them to the blacklist. Below, the blacklist: players who aren't welcome back. Officers are warned when one of them joins the guild, is invited, or is on the roster.
+  - Strikes and the blacklist travel only over the guild's officer channel, like the Player note, so they never reach a non-officer's computer.
 
 ## Welcome tour
 The first time you open Border Watch it walks you through every tab, starting with Home. The text adapts to your rank, so officers see the officer tools and everyone else sees only what applies to them. Replay it from the **Take the tour** button on the Options page.
@@ -23,13 +28,10 @@ Blizzard's guild window gets a **Border Watch** button. Turn on docking and Bord
 
 ## Options
 Click the **Options** button in the title bar, or type `/bbw options`. Everything lives there:
-- **Appearance**: theme (Blizzard or Dark; reload your UI after switching) and window scale with the -/+ buttons.
-- **Guild window**: open Border Watch beside the guild window (J) and close it with that window.
+- **Appearance**: theme (Blizzard or Dark; reload your UI after switching), window scale with the -/+ buttons, whether Border Watch opens beside the guild window (J) and closes with it, and whether the guild window opens **Minimized** or **Maximized** (the same setting as Blizzard's own minimize button; it applies the next time the guild window opens).
 - **Sync**: **Sync now** (once every 2 minutes; automatic syncing is not limited), **Ping guild** to see who has Border Watch.
-- **Notifications**: size, unlock to drag them, test, reset position.
-- **Integrations**: Total RP 3 on/off. It is always listed, and locked when Total RP 3 isn't installed.
-- **Guild bank**: mark this character as a bank alt.
-- **Officers**: bank request popup, recruitment reminders, and a backup "ranks 0 to N count as officers" setting.
+- **Notifications**: size, **Unlock position** (shows the anchor so you can drag notifications into place; press again to lock), test, reset position.
+- **Officers** (officers only): bank request popup, recruitment reminders, and a backup "ranks 0 to N count as officers" setting.
 - **Help and troubleshooting**: replay the tour, sync status, calendar check, last bank scan, reset profession data.
 
 ## Install
@@ -49,7 +51,15 @@ Every guild member needs the addon for syncing to work. The version in the windo
 Everything else that used to be a command is now a button or tick in Options.
 
 ## Ranks and requirements
-Everything comes from `Ranks.lua`: which ranks count as officers, what each rank needs, and which class fits which path. Rank names there must match your in-game rank names exactly. When someone's in-game rank changes, their progress restarts for the new rank on its own.
+Every guild sets up its own ranks in game: **Officers > Promotions > Edit ranks...** (officers only). Your guild's ranks are listed from the game, highest first. For each rank you choose:
+- whether it's an **officer rank** (sees the Officers tab and can change promotions, strikes and so on),
+- which ranks it **can be promoted to** (more than one means members pick a path),
+- which **classes suit it** (optional; used to suggest a path),
+- its **requirements** for the next rank: *days in the guild*, *days at this rank*, *events attended*, *events in a row*, or *officer ticks it off* (anything else: joined the Discord, passed a council vote...). Each gets its own description.
+
+Nothing changes until you press **Save**, which shares the setup with everyone in the guild. **Start over...** begins again from your guild's own ranks or from the Barrens Border Watch example. A new guild starts with that example if its rank names match it, otherwise with its own ranks and no requirements.
+
+Strike rules and the strike limit are still set in `Ranks.lua`.
 
 Day counts begin when the addon first sees someone at their current rank, and an asterisk marks them as estimated. Officers can type the real date into "Rank since", or use the +/- buttons on any counter to fix days or events the addon missed. The +/- buttons never change the Rank since date.
 

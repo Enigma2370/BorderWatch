@@ -1,11 +1,14 @@
--- Border Watch: private officer notes on members.
+-- Border Watch: private officer notes on members ("Player note").
+-- One note per member, shown and edited like Blizzard's public and officer
+-- notes (a box you click to edit). Older versions kept several notes per
+-- member; the newest one is shown, and saving replaces them all.
 -- Notes are only ever sent over the guild's OFFICER addon channel, so they
 -- never reach a non-officer's computer, and non-officers keep no copy.
 --   g.onotes[member][id] = { id, member, text, by, t, u, deleted }
 --   ON: id~member~by~created~updated~deleted~text
 local _, BW = ...
 local N = BW:NewModule("Notes")
-N.MAX_LEN = 400
+N.MAX_LEN = 200
 
 function N:Store()
     local g = BW:GuildDB()
@@ -33,6 +36,68 @@ function N:Members()
     end
     table.sort(out, function(a, b) return a.latest.t > b.latest.t end)
     return out
+end
+
+-- The member's note (the newest, if there are older ones), or nil.
+function N:Get(member)
+    return self:For(member)[1]
+end
+
+-- Set (or with empty text, clear) the member's note.
+function N:Set(member, text)
+    if not BW:IsOfficer() or not member then return end
+    text = tostring(text or ""):gsub("|", "/"):gsub("[\r\n]+", " "):gsub("^%s+", ""):gsub("%s+$", "")
+    local now = time()
+    local store = self:Store()
+    if not store then return end
+    local id = "pn-" .. member:gsub("[~%s]", "")
+    -- retire any older notes (from the several-notes days)
+    for oid, n in pairs(store[member] or {}) do
+        if oid ~= id and not n.deleted then
+            n.deleted, n.text, n.u = true, "", now
+            BW.Comm:Send("ON", N.Encode(n), "OFFICER")
+        end
+    end
+    local old = store[member] and store[member][id]
+    local n = { id = id, member = member, text = text:sub(1, N.MAX_LEN), by = BW:Me(),
+        t = (old and not old.deleted) and old.t or now, u = now, deleted = text == "" or nil }
+    store[member] = store[member] or {}
+    store[member][id] = n
+    BW.Comm:Send("ON", N.Encode(n), "OFFICER")
+    BW:Fire("NOTES_CHANGED")
+end
+
+-- Edit box popup, like Blizzard's "Set Note".
+StaticPopupDialogs["BORDERWATCH_PLAYER_NOTE"] = {
+    text = "Player note for %s\n|cff888888Only officers can see this.|r",
+    button1 = ACCEPT or "Accept",
+    button2 = CANCEL or "Cancel",
+    hasEditBox = true,
+    maxLetters = 200,
+    editBoxWidth = 320,
+    timeout = 0,
+    whileDead = true,
+    hideOnEscape = true,
+    OnShow = function(self, member)
+        local eb = (self.GetEditBox and self:GetEditBox()) or self.editBox or self.EditBox
+        local n = N:Get(member)
+        if eb then eb:SetText(n and n.text or ""); eb:HighlightText() end
+    end,
+    OnAccept = function(self, member)
+        local eb = (self.GetEditBox and self:GetEditBox()) or self.editBox or self.EditBox
+        N:Set(member, eb and eb:GetText() or "")
+    end,
+    EditBoxOnEnterPressed = function(self)
+        local popup = self:GetParent()
+        StaticPopupDialogs.BORDERWATCH_PLAYER_NOTE.OnAccept(popup, popup.data)
+        popup:Hide()
+    end,
+    EditBoxOnEscapePressed = function(self) self:GetParent():Hide() end,
+}
+
+function N:Edit(member)
+    if not BW:IsOfficer() or not member then return end
+    StaticPopup_Show("BORDERWATCH_PLAYER_NOTE", BW:Short(member), nil, member)
 end
 
 function N.Encode(n)

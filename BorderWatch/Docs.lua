@@ -35,37 +35,32 @@ D.DEFAULTS = {
 [b]Grunt[/b] - New recruit / Inactive member
 
 # Ranking Up
-Ask your Centurions (Officers) about seeking a promotion when you think you are ready. Your progress is on the Promotions tab.
+Ask your Centurions (Officers) about seeking a promotion when you think you are ready. Your progress is under My Rank on the Roster tab.
 
 ## Grunt -> Scout | Mystic | Raider
 - 1 week of guild membership
 - Joined the guild Discord
 - Attend any guild event
-- RP Event: Oath of the Frontier
 
 ## Scout -> Pathfinder
 - 3 weeks active as Scout
 - Attended at least 4 guild events
-- RP Event: The Hidden Path
 
 ## Mystic -> Champion
 - 3 weeks active as Mystic
 - Attended at least 4 guild events
-- RP Event: Trial of the Ancestors
 
 ## Raider -> Legionnaire
 - 3 weeks active as Raider
 - Attended at least 4 guild events
-- RP Event: The Unbroken Line
 
 ## Pathfinder | Champion | Legionnaire -> Centurion
 - 1 month active as a Pathfinder, Champion, or Legionnaire
 - Attended 4 consecutive guild events
 - Pass a unanimous Centurion council vote
 - Show willingness to moderate in-game & in Discord, enforce rules fairly, and help organize events
-- RP Trial: Trial of Command & Oath of Command
 
-See events-and-schedule on Discord for more information about rank promotion RP Events.]],
+Once you meet the requirements, the promotion itself is given at that rank's RP event. See Events > Information for each one.]],
 }
 
 function D:Store()

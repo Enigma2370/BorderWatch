@@ -1,18 +1,17 @@
--- Border Watch: Roster page and member pop-out.
+-- Border Watch: Roster page and member panel.
 --
 -- A rebuild of Blizzard's guild roster (name, level, class, rank, zone, note,
 -- last online) with sorting, search and an offline toggle. Click a member to
--- open the pop-out: the details Blizzard's own member window shows, plus
--- their Border Watch professions, their Player notes (the same notes as the
--- Promotions tab) and a TRP Profile button for Total RP 3.
+-- open the member panel beside the window: the details Blizzard's own member
+-- window shows, plus their Border Watch professions, their Player notes and
+-- strikes (officers).
 --
 -- What can and can't be done from an addon:
---   Works here:   viewing everything, whisper, invite, opening the TRP3
---                 profile, and Player notes (add / delete, officers only).
+--   Works here:   viewing everything, whisper, invite, and Player notes
+--                 (add / delete, officers only).
 --   Display only: Blizzard's public and officer notes (the game blocks
---                 addons from changing them), and promote / demote / remove.
---                 Those buttons open Blizzard's window, the same way "Edit
---                 MotD" does on the Home page.
+--                 addons from changing them). Promote / demote / remove are
+--                 done in Blizzard's own guild window.
 local _, BW = ...
 local RS = BW:NewModule("Roster")
 
@@ -143,254 +142,203 @@ local function SearchBox(parent, onChange)
 end
 
 ---------------------------------------------------------------------------
--- The pop-out
+-- The member panel. Modelled on Blizzard's guild roster member window: a
+-- narrow panel docked to the side of the Border Watch window (the way the
+-- guild window's member details sit beside it), with label: value lines,
+-- the two notes, Border Watch professions, and for officers Player notes
+-- and strikes. It belongs to the Border Watch window, so it moves, scales
+-- and closes with it.
 ---------------------------------------------------------------------------
+local PANEL_W, PAD, LINE, PROF_H = 250, 14, 16, 18
 local MAX_PROF_ROWS = 7
 
--- A read-only boxed line (Blizzard's public and officer notes).
-local function NoteField(f, y, caption)
-    local T = BW.Theme
-    local cap = Label(f, caption, "GameFontNormalSmall")
-    cap:SetPoint("TOPLEFT", 18, y)
+local function NoteBox(f)
     local box = CreateFrame("Frame", nil, f, "BackdropTemplate")
-    T:Panel(box, 0.6)
-    box:SetPoint("TOPLEFT", 16, y - 16)
-    box:SetPoint("TOPRIGHT", -16, y - 16)
-    box:SetHeight(24)
-    local text = Label(box, "", "GameFontHighlightSmall")
-    text:SetPoint("LEFT", 8, 0)
-    text:SetPoint("RIGHT", -8, 0)
-    text:SetWordWrap(false)
-    return { caption = cap, box = box, text = text }
+    BW.Theme:Panel(box, 0.5)
+    box:SetSize(PANEL_W - 2 * PAD, 34)
+    box.text = Label(box, "", "GameFontHighlightSmall")
+    box.text:SetPoint("TOPLEFT", 6, -5)
+    box.text:SetPoint("BOTTOMRIGHT", -6, 5)
+    box.text:SetJustifyV("TOP")
+    box.text:SetWordWrap(true)
+    return box
 end
 
-local function ProfRow(f, i, y)
+local function ProfRow(f)
     local T = BW.Theme
     local r = CreateFrame("Button", nil, f)
-    r:SetHeight(ROW_H)
-    r:SetPoint("TOPLEFT", 16, y - (i - 1) * ROW_H)
-    r:SetPoint("RIGHT", f, "RIGHT", -16, 0)
+    r:SetSize(PANEL_W - 2 * PAD, PROF_H)
     local hl = r:CreateTexture(nil, "HIGHLIGHT")
     hl:SetAllPoints()
     hl:SetColorTexture(1, 1, 1, 0.08)
     r.icon = r:CreateTexture(nil, "ARTWORK")
-    r.icon:SetSize(ROW_H - 4, ROW_H - 4)
-    r.icon:SetPoint("LEFT", 2, 0)
-    r.open = T:Button(r, "Open", 50, ROW_H - 4)
-    r.open:SetPoint("RIGHT", -2, 0)
+    r.icon:SetSize(PROF_H - 4, PROF_H - 4)
+    r.icon:SetPoint("LEFT", 0, 0)
+    r.open = T:Button(r, "Open", 44, PROF_H - 2)
+    r.open:SetPoint("RIGHT", 0, 0)
     r.text = Label(r, "", "GameFontHighlightSmall")
-    r.text:SetPoint("LEFT", r.icon, "RIGHT", 6, 0)
+    r.text:SetPoint("LEFT", r.icon, "RIGHT", 5, 0)
     r.text:SetPoint("RIGHT", r.open, "LEFT", -4, 0)
     r.text:SetWordWrap(false)
     return r
 end
 
+-- "Zone:" style label with its value next to it.
+local function Pair(f, caption)
+    local l = Label(f, caption, "GameFontNormalSmall")
+    local v = Label(f, "", "GameFontHighlightSmall")
+    v:SetPoint("LEFT", l, "RIGHT", 4, 0)
+    v:SetPoint("RIGHT", f, "RIGHT", -PAD, 0)
+    v:SetWordWrap(false)
+    return { label = l, value = v }
+end
+
 function RS:MemberFrame()
     if self.mf then return self.mf end
-    local T, TRP, P = BW.Theme, BW.TRP3, BW.Professions
-    local f = CreateFrame("Frame", "BorderWatchMemberFrame", UIParent, "BackdropTemplate")
+    local T, P = BW.Theme, BW.Professions
+    BW.UI:Build()
+    local main = BW.UI.frame
+    local f = CreateFrame("Frame", "BorderWatchMemberFrame", main, "BackdropTemplate")
     T:Panel(f, 0.97, true)
-    f:SetSize(420, 730)
-    f:SetPoint("CENTER", UIParent, "CENTER", 600, 0)
-    f:SetFrameStrata("DIALOG")
-    f:EnableMouse(true)
-    f:SetMovable(true)
+    f:SetWidth(PANEL_W)
     f:SetClampedToScreen(true)
-    f:RegisterForDrag("LeftButton")
-    f:SetScript("OnDragStart", f.StartMoving)
-    f:SetScript("OnDragStop", f.StopMovingOrSizing)
+    f:EnableMouse(true)
     f:Hide()
     tinsert(UISpecialFrames, "BorderWatchMemberFrame")
-    BW.UI:Scaled(f)
+    main:HookScript("OnHide", function() f:Hide() end)
 
-    -- header
+    local close = T:Button(f, "x", 20, 18)
+    close:SetPoint("TOPRIGHT", -6, -6)
+    close:SetScript("OnClick", function() f:Hide() end)
+
+    -- header: class icon, name, level and class
     f.icon = f:CreateTexture(nil, "ARTWORK")
-    f.icon:SetSize(40, 40)
-    f.icon:SetPoint("TOPLEFT", 16, -14)
-    f.name = Label(f, "", "GameFontNormalLarge")
-    f.name:SetPoint("TOPLEFT", f.icon, "TOPRIGHT", 10, -1)
-    f.name:SetWidth(250)
+    f.icon:SetSize(30, 30)
+    f.icon:SetPoint("TOPLEFT", PAD, -PAD)
+    f.name = Label(f, "", "GameFontNormal")
+    f.name:SetPoint("TOPLEFT", f.icon, "TOPRIGHT", 8, -1)
+    f.name:SetPoint("RIGHT", close, "LEFT", -4, 0)
     f.name:SetWordWrap(false)
     f.sub = Label(f, "", "GameFontHighlightSmall")
     f.sub:SetPoint("TOPLEFT", f.name, "BOTTOMLEFT", 0, -3)
-    f.sub:SetWidth(280)
+    f.sub:SetPoint("RIGHT", f, "RIGHT", -PAD, 0)
     f.sub:SetWordWrap(false)
-    f.where = Label(f, "", "GameFontDisableSmall")
-    f.where:SetPoint("TOPLEFT", f.sub, "BOTTOMLEFT", 0, -2)
-    f.where:SetWidth(280)
-    f.where:SetWordWrap(false)
-    local close = T:Button(f, "Close", 60, 22)
-    close:SetPoint("TOPRIGHT", -12, -12)
-    close:SetScript("OnClick", function() f:Hide() end)
 
-    -- actions
-    local function Tip(btn, fn)
-        btn:SetScript("OnEnter", function(self)
-            GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
-            fn(GameTooltip)
-            GameTooltip:Show()
-        end)
-        btn:SetScript("OnLeave", GameTooltip_Hide)
-    end
-    f.whisper = T:Button(f, "Whisper", 80, 22)
-    f.whisper:SetPoint("TOPLEFT", 16, -68)
-    f.whisper:SetScript("OnClick", function() Whisper(f.member) end)
-    f.invite = T:Button(f, "Invite", 80, 22)
-    f.invite:SetPoint("LEFT", f.whisper, "RIGHT", 6, 0)
-    f.invite:SetScript("OnClick", function() Invite(f.member) end)
-    f.rp = T:Button(f, "TRP Profile", 100, 22)
-    f.rp:SetPoint("LEFT", f.invite, "RIGHT", 6, 0)
-    f.rp:SetScript("OnClick", function()
-        if f.rpMode == "open" then TRP:Open(f.member) elseif f.rpMode == "request" then TRP:Request(f.member) end
-    end)
-    Tip(f.rp, function(tt)
-        tt:AddLine("Total RP 3")
-        tt:AddLine(f.rpTip or "", 0.8, 0.8, 0.8, true)
-    end)
-    f.guildBtn = T:Button(f, "Guild window", 100, 22)
-    f.guildBtn:SetPoint("LEFT", f.rp, "RIGHT", 6, 0)
-    f.guildBtn:SetScript("OnClick", function() BW.Docs.OpenGuildWindow() end)
-    Tip(f.guildBtn, function(tt)
-        tt:AddLine("Blizzard's guild window")
-        tt:AddLine("Promote, demote and remove members.", 0.8, 0.8, 0.8, true)
-    end)
+    f.zone = Pair(f, "Zone:")
+    f.rank = Pair(f, "Rank:")
+    f.seen = Pair(f, "Last online:")
 
-    -- Blizzard's notes (read only: the game doesn't let addons change them)
-    f.pub = NoteField(f, -100, "Public note")
-    f.off = NoteField(f, -148, "Officer note")
+    f.pubLabel = Label(f, "Note:", "GameFontNormalSmall")
+    f.pub = NoteBox(f)
+    f.offLabel = Label(f, "Officer note:", "GameFontNormalSmall")
+    f.off = NoteBox(f)
 
-    -- Total RP 3
-    f.rpHead = Label(f, "Roleplay  |cff888888Total RP 3|r", "GameFontNormal")
-    f.rpHead:SetPoint("TOPLEFT", 18, -198)
-    local rpBox = CreateFrame("Frame", nil, f, "BackdropTemplate")
-    T:Panel(rpBox, 0.35)
-    rpBox:SetPoint("TOPLEFT", 16, -216)
-    rpBox:SetPoint("TOPRIGHT", -16, -216)
-    rpBox:SetHeight(150)
-    f.rpBox = rpBox
-    f.rpIcon = rpBox:CreateTexture(nil, "ARTWORK")
-    f.rpIcon:SetSize(34, 34)
-    f.rpIcon:SetPoint("TOPLEFT", 8, -8)
-    f.rpName = Label(rpBox, "", "GameFontNormal")
-    f.rpName:SetPoint("TOPLEFT", f.rpIcon, "TOPRIGHT", 8, -1)
-    f.rpName:SetWidth(330)
-    f.rpName:SetWordWrap(false)
-    f.rpTitle = Label(rpBox, "", "GameFontDisableSmall")
-    f.rpTitle:SetPoint("TOPLEFT", f.rpName, "BOTTOMLEFT", 0, -2)
-    f.rpTitle:SetWidth(330)
-    f.rpTitle:SetWordWrap(false)
-    f.rpBody = Label(rpBox, "", "GameFontHighlightSmall")
-    f.rpBody:SetPoint("TOPLEFT", 10, -48)
-    f.rpBody:SetWidth(374)
-    f.rpBody:SetJustifyV("TOP")
-    f.rpBody:SetWordWrap(true)
-    f.rpReq = T:Button(rpBox, "Request profile", 130, 22)
-    f.rpReq:SetPoint("BOTTOM", 0, 10)
-    f.rpReq:SetScript("OnClick", function() TRP:Request(f.member) end)
-
-    -- professions (Border Watch data)
-    f.profHead = Label(f, "Professions  |cff888888Border Watch|r", "GameFontNormal")
-    f.profHead:SetPoint("TOPLEFT", 18, -376)
+    f.profHead = Label(f, "Professions", "GameFontNormalSmall")
     f.profMeta = Label(f, "", "GameFontDisableSmall")
-    f.profMeta:SetPoint("TOPRIGHT", -18, -378)
+    f.profMeta:SetPoint("RIGHT", f, "RIGHT", -PAD, 0)
     f.profMeta:SetJustifyH("RIGHT")
     f.profRows = {}
-    for i = 1, MAX_PROF_ROWS do f.profRows[i] = ProfRow(f, i, -396) end
+    for i = 1, MAX_PROF_ROWS do f.profRows[i] = ProfRow(f) end
     f.profEmpty = Label(f, "", "GameFontDisableSmall")
-    f.profEmpty:SetPoint("TOPLEFT", 18, -400)
-    f.profEmpty:SetWidth(384)
+    f.profEmpty:SetWidth(PANEL_W - 2 * PAD)
     f.profEmpty:SetWordWrap(true)
 
-    -- Player notes (Border Watch's own notes, shared with the Promotions tab)
-    local N = BW.Notes
-    local PN_TOP = -548
-    f.pnHead = Label(f, "Player notes", "GameFontNormal")
-    f.pnHead:SetPoint("TOPLEFT", 18, PN_TOP)
-    f.pnAll = T:Button(f, "Open window", 100, 18)
-    f.pnAll:SetPoint("TOPRIGHT", -16, PN_TOP + 3)
-    f.pnAll:SetScript("OnClick", function() if f.member and BW.UI.OpenNotes then BW.UI.OpenNotes(f.member) end end)
-    local pnBox = CreateFrame("Frame", nil, f, "BackdropTemplate")
-    T:Panel(pnBox, 0.35)
-    pnBox:SetPoint("TOPLEFT", 16, PN_TOP - 18)
-    pnBox:SetPoint("TOPRIGHT", -16, PN_TOP - 18)
-    pnBox:SetHeight(92)
-    f.pnBox = pnBox
-    local pnScroll = CreateFrame("ScrollFrame", nil, pnBox, "UIPanelScrollFrameTemplate")
-    pnScroll:SetPoint("TOPLEFT", 4, -4)
-    pnScroll:SetPoint("BOTTOMRIGHT", -24, 4)
-    local pnChild = CreateFrame("Frame", nil, pnScroll)
-    pnChild:SetSize(1, 1)
-    pnScroll:SetScrollChild(pnChild)
-    pnScroll:SetScript("OnSizeChanged", function(_, w) pnChild:SetWidth(w) end)
-    f.pnChild, f.pnCards = pnChild, {}
-    f.pnEmpty = Label(pnBox, "", "GameFontDisableSmall")
-    f.pnEmpty:SetPoint("TOPLEFT", 10, -10)
-    local addBox = CreateFrame("Frame", nil, f, "BackdropTemplate")
-    T:Panel(addBox, 0.6)
-    addBox:SetPoint("TOPLEFT", 16, PN_TOP - 116)
-    addBox:SetPoint("TOPRIGHT", -88, PN_TOP - 116)
-    addBox:SetHeight(46)
-    local pnEdit = CreateFrame("EditBox", nil, addBox)
-    pnEdit:SetMultiLine(true)
-    pnEdit:SetAutoFocus(false)
-    pnEdit:SetFontObject(ChatFontNormal)
-    pnEdit:SetMaxLetters(N.MAX_LEN)
-    pnEdit:SetPoint("TOPLEFT", 6, -5)
-    pnEdit:SetPoint("BOTTOMRIGHT", -6, 5)
-    pnEdit:SetScript("OnEscapePressed", pnEdit.ClearFocus)
-    addBox:EnableMouse(true)
-    addBox:SetScript("OnMouseDown", function() pnEdit:SetFocus() end)
-    f.pnEdit, f.pnAddBox = pnEdit, addBox
-    f.pnAdd = T:Button(f, "Add note", 66, 46)
-    f.pnAdd:SetPoint("TOPRIGHT", -16, PN_TOP - 116)
-    f.pnAdd:SetScript("OnClick", function()
-        local text = pnEdit:GetText()
-        if f.member and text and text:match("%S") then
-            N:Add(f.member, text)
-            pnEdit:SetText("")
-            pnEdit:ClearFocus()
+    -- officers: the Player note (like the two notes above; click to edit) and strikes
+    f.pnLabel = Label(f, "Player note:", "GameFontNormalSmall")
+    f.pn = NoteBox(f)
+    f.pn:EnableMouse(true)
+    f.pn:SetScript("OnMouseUp", function() if f.member then BW.Notes:Edit(f.member) end end)
+    f.pn:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:AddLine("Player note")
+        local n = f.member and BW.Notes:Get(f.member)
+        if n then
+            GameTooltip:AddLine(n.text, 1, 1, 1, true)
+            GameTooltip:AddLine("By " .. BW:Short(n.by or "?") .. ", " .. BW.Ago(n.u or n.t), 0.6, 0.6, 0.6)
         end
+        GameTooltip:AddLine("Only officers can see this. Click to edit.", 0.5, 0.8, 1, true)
+        GameTooltip:Show()
     end)
-    f.pnParts = { f.pnHead, f.pnAll, pnBox, addBox, f.pnAdd }
+    f.pn:SetScript("OnLeave", GameTooltip_Hide)
+    f.skBtn = T:Button(f, "Strikes", 120, 20)
+    f.skBtn:SetScript("OnClick", function() if f.member and BW.OfficerUI then BW.OfficerUI:OpenStrikes(f.member) end end)
+    f.pnParts = { f.pnLabel, f.pn, f.skBtn }
+
+    -- actions
+    f.whisper = T:Button(f, "Whisper", 108, 22)
+    f.whisper:SetPoint("BOTTOMLEFT", PAD, 12)
+    f.whisper:SetScript("OnClick", function() Whisper(f.member) end)
+    f.invite = T:Button(f, "Invite", 108, 22)
+    f.invite:SetPoint("LEFT", f.whisper, "RIGHT", 6, 0)
+    f.invite:SetScript("OnClick", function() Invite(f.member) end)
+
+    -- Beside the Border Watch window: on its right, or its left if there
+    -- isn't room on the screen.
+    function f:Dock()
+        self:ClearAllPoints()
+        local right = main:GetRight()
+        local screen = UIParent:GetRight() or 0
+        local scale = (main:GetEffectiveScale() or 1) / (UIParent:GetEffectiveScale() or 1)
+        if right and (right + PANEL_W) * scale > screen then
+            self:SetPoint("TOPRIGHT", main, "TOPLEFT", 2, -60)
+        else
+            self:SetPoint("TOPLEFT", main, "TOPRIGHT", -2, -60)
+        end
+    end
+
+    -- Places the sections top to bottom (some are hidden) and sizes the panel.
+    local function Put(w, y, h, x)
+        w:ClearAllPoints()
+        w:SetPoint("TOPLEFT", f, "TOPLEFT", x or PAD, y)
+        return y - h
+    end
 
     function f:RefreshNotes()
         if not self:IsShown() then return end
+        self:Layout()
+    end
+
+    function f:Layout()
+        local name = self.member
         local officer = BW:IsOfficer()
-        for _, w in ipairs(self.pnParts) do w:SetShown(officer) end
-        self:SetHeight(officer and 730 or 560)
-        if not officer or not self.member then return end
-        local notes = N:For(self.member)
-        self.pnHead:SetText("Player notes  |cff888888(" .. #notes .. ")  private to officers|r")
-        local y = 0
-        for i, n in ipairs(notes) do
-            local c = self.pnCards[i]
-            if not c then
-                c = CreateFrame("Frame", nil, self.pnChild, "BackdropTemplate")
-                T:Panel(c, 0.35)
-                c.meta = Label(c, "", "GameFontDisableSmall")
-                c.meta:SetPoint("TOPLEFT", 6, -4)
-                c.text = Label(c, "", "GameFontHighlightSmall")
-                c.text:SetPoint("TOPLEFT", 6, -18)
-                c.text:SetWordWrap(true)
-                c.del = T:Button(c, "Delete", 50, 16)
-                c.del:SetPoint("TOPRIGHT", -4, -3)
-                self.pnCards[i] = c
-            end
-            c:ClearAllPoints()
-            c:SetPoint("TOPLEFT", 0, -y)
-            c:SetPoint("RIGHT", self.pnChild, "RIGHT")
-            c.text:SetWidth(math.max(100, (self.pnChild:GetWidth() or 340) - 12))
-            c.meta:SetText(BW:ColorName(n.by or "?"):gsub("|T.-|t", "") .. "  |cff888888" .. date("%m/%d/%Y %I:%M %p", n.t) .. "|r")
-            c.text:SetText(Esc(n.text))
-            local h = (c.text:GetStringHeight() or 12) + 24
-            c:SetHeight(h)
-            c.del:SetScript("OnClick", function() N:Delete(self.member, n.id) end)
-            c:Show()
-            y = y + h + 4
+        local y = -PAD - 38
+        y = Put(self.zone.label, y, LINE)
+        y = Put(self.rank.label, y, LINE)
+        y = Put(self.seen.label, y, LINE + 6)
+        y = Put(self.pubLabel, y, 14)
+        y = Put(self.pub, y, 34 + 6)
+        local canSee = self.offShown
+        self.offLabel:SetShown(canSee)
+        self.off:SetShown(canSee)
+        if canSee then
+            y = Put(self.offLabel, y, 14)
+            y = Put(self.off, y, 34 + 6)
         end
-        for i = #notes + 1, #self.pnCards do self.pnCards[i]:Hide() end
-        self.pnChild:SetHeight(math.max(1, y))
-        self.pnEmpty:SetText(#notes == 0 and "No notes yet. Type one below and press Add note." or "")
+        if officer and name then
+            y = Put(self.pnLabel, y, 14)
+            y = Put(self.pn, y, 34 + 4)
+            y = Put(self.skBtn, y, 20 + 8)
+        end
+        y = Put(self.profHead, y, 16)
+        self.profMeta:ClearAllPoints()
+        self.profMeta:SetPoint("RIGHT", self, "RIGHT", -PAD, 0)
+        self.profMeta:SetPoint("TOP", self.profHead, "TOP", 0, 0)
+        local shown = 0
+        for _, row in ipairs(self.profRows) do
+            if row:IsShown() then y = Put(row, y, PROF_H); shown = shown + 1 end
+        end
+        if shown == 0 then
+            y = Put(self.profEmpty, y, (self.profEmpty:GetStringHeight() or 24) + 2)
+        else
+            self.profEmpty:ClearAllPoints()
+        end
+        for _, w in ipairs(self.pnParts) do w:SetShown(officer and name ~= nil) end
+        if officer and name then
+            -- right under the notes, the same way
+            local n = BW.Notes:Get(name)
+            self.pn.text:SetText(n and Esc(n.text) or Grey("(none)"))
+        end
+        self:SetHeight(-y + 12 + 22 + 8)
     end
 
     function f:Refresh()
@@ -398,97 +346,43 @@ function RS:MemberFrame()
         local name = self.member
         local r = BW.roster[name]
         local online = r and r.online
+        self:Dock()
 
-        -- header
         if r then
             SetClassIcon(self.icon, r.classFile)
             self.name:SetText(ClassColored(r.classFile, BW:Short(name)))
-            self.sub:SetText(string.format("Level %s %s  -  %s", tostring(r.level or "?"), ClassName(r), tostring(r.rankName or "?")))
-            if online then
-                self.where:SetText("|cff40ff40Online|r" .. (r.zone and r.zone ~= "" and ("  -  " .. Esc(r.zone)) or ""))
-            else
-                self.where:SetText("Offline" .. (r.lastOnline and ("  -  last seen " .. BW.Ago(r.lastOnline)) or ""))
-            end
+            self.sub:SetText(string.format("Level %s %s", tostring(r.level or "?"), ClassName(r)))
+            self.zone.value:SetText(r.zone and r.zone ~= "" and Esc(r.zone) or Grey("unknown"))
+            self.rank.value:SetText(Esc(r.rankName or "?"))
+            self.seen.value:SetText(online and "|cff40ff40Online|r" or (r.lastOnline and BW.Ago(r.lastOnline)) or Grey("unknown"))
         else
             SetClassIcon(self.icon, nil)
             self.name:SetText(BW:Short(name))
             self.sub:SetText(Grey("Not in the guild roster right now"))
-            self.where:SetText("")
+            self.zone.value:SetText("")
+            self.rank.value:SetText("")
+            self.seen.value:SetText("")
         end
 
-        -- actions
         local isMe = name == BW:Me()
         self.whisper:SetEnabled(online and not isMe and true or false)
         self.invite:SetEnabled(online and not isMe and true or false)
-        if not TRP:Available() then
-            self.rpMode, self.rpTip = nil, "Total RP 3 isn't installed. With it, guild members' roleplay profiles open from here."
-            self.rp:SetText("TRP Profile"); self.rp:SetEnabled(false)
-        elseif TRP:UnitID(name) then
-            self.rpMode, self.rpTip = "open", "Open their profile in Total RP 3."
-            self.rp:SetText("TRP Profile"); self.rp:SetEnabled(true)
-        elseif online and not isMe and TRP:CanRequest() then
-            self.rpMode, self.rpTip = "request", "You haven't seen a profile for them yet. Ask them for it."
-            self.rp:SetText("Request TRP"); self.rp:SetEnabled(true)
-        else
-            self.rpMode, self.rpTip = nil, "No Total RP 3 profile seen for them yet. Profiles arrive when you're near them while they're online."
-            self.rp:SetText("TRP Profile"); self.rp:SetEnabled(false)
-        end
 
         -- Blizzard's notes (read only)
         self.pub.text:SetText(r and r.note and r.note ~= "" and Esc(r.note) or Grey("(none)"))
-        local canSee = r and CanViewOfficer() or false
-        for _, w in ipairs({ self.off.caption, self.off.box }) do w:SetShown(canSee) end
-        if canSee then self.off.text:SetText(r.officerNote and r.officerNote ~= "" and Esc(r.officerNote) or Grey("(none)")) end
-        self:RefreshNotes()
-
-        -- Total RP 3
-        local info = TRP:Available() and TRP:Info(name) or nil
-        self.rpReq:Hide()
-        if not TRP:Available() then
-            self.rpIcon:SetTexture("Interface\\Icons\\INV_Misc_Book_09")
-            self.rpName:SetText(Grey("Total RP 3 not installed"))
-            self.rpTitle:SetText("")
-            self.rpBody:SetText(Grey("Install Total RP 3 to see roleplay profiles here."))
-        elseif not info then
-            self.rpIcon:SetTexture("Interface\\Icons\\INV_Misc_Book_09")
-            self.rpName:SetText(Grey("No profile seen yet"))
-            self.rpTitle:SetText("")
-            self.rpBody:SetText(Grey("Total RP 3 shares profiles between players who are near each other. "
-                .. "Get close to " .. Esc(BW:Short(name)) .. " or ask for it."))
-            self.rpReq:SetShown(self.rpMode == "request")
-        else
-            TRP:SetIcon(self.rpIcon, info)
-            self.rpName:SetText(TRP.ColoredName(info) or Grey("Profile has no name"))
-            self.rpTitle:SetText(info.title or "")
-            local lines = {}
-            local st = {}
-            if info.status then st[#st + 1] = info.status == "IC" and "|cff40ff40In character|r" or "|cffaaaaaaOut of character|r" end
-            if info.xp then st[#st + 1] = info.xp end
-            if #st > 0 then lines[#lines + 1] = table.concat(st, "  -  ") end
-            local who = {}
-            if info.race then who[#who + 1] = info.race end
-            if info.class then who[#who + 1] = info.class end
-            if info.age then who[#who + 1] = "Age " .. info.age end
-            if #who > 0 then lines[#lines + 1] = table.concat(who, "  ") end
-            if info.residence then lines[#lines + 1] = "|cffffd100Lives in|r " .. info.residence end
-            if info.currently then lines[#lines + 1] = "|cffffd100Currently|r " .. info.currently end
-            if info.ooc then lines[#lines + 1] = "|cffffd100OOC|r " .. info.ooc end
-            if info.about then lines[#lines + 1] = "|cffffd100About|r " .. info.about end
-            if #lines == 0 then lines[1] = Grey("Nothing filled in on their profile.") end
-            self.rpBody:SetText(table.concat(lines, "\n"))
-        end
+        self.offShown = r and CanViewOfficer() or false
+        if self.offShown then self.off.text:SetText(r.officerNote and r.officerNote ~= "" and Esc(r.officerNote) or Grey("(none)")) end
 
         -- professions
         local list, updated = ProfList(name)
-        self.profMeta:SetText(updated and ("Updated " .. BW.Ago(updated)) or "")
+        self.profMeta:SetText(updated and BW.Ago(updated) or "")
         for i, row in ipairs(self.profRows) do
             local p = list[i]
             if p then
                 local maxed = p.max > 0 and p.skill >= p.max
                 row.icon:SetTexture(P.ProfIcon(p.prof))
-                row.text:SetText(string.format("|cffffd100%s|r   %s%d|r/%d   %s", p.prof,
-                    maxed and "|cff40ff40" or "|cffffffff", p.skill, p.max,
-                    Grey(#p.recipes > 0 and (#p.recipes .. " recipes") or "recipes not shared yet")))
+                row.text:SetText(string.format("|cffffd100%s|r  %s%d|r/%d", p.prof,
+                    maxed and "|cff40ff40" or "|cffffffff", p.skill, p.max))
                 if p.link and online then
                     row.open:Show()
                     row.open:SetScript("OnClick", function() P.OpenLink(name, p.prof, p.link) end)
@@ -499,11 +393,12 @@ function RS:MemberFrame()
                     GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
                     GameTooltip:AddLine(BW:Short(name) .. " - " .. p.prof)
                     if #p.recipes == 0 then
-                        GameTooltip:AddLine("They need to open this profession once with Border Watch installed.", 1, 0.5, 0.5, true)
+                        GameTooltip:AddLine("Recipes not shared yet: they need to open this profession once with Border Watch installed.", 1, 0.5, 0.5, true)
                     else
                         local names = {}
                         for _, id in ipairs(p.recipes) do names[#names + 1] = P.RecipeName(id) end
                         table.sort(names)
+                        GameTooltip:AddLine(#names .. " recipes", 0.7, 0.7, 0.7)
                         for n = 1, math.min(25, #names) do GameTooltip:AddLine(names[n], 0.85, 0.85, 0.85) end
                         if #names > 25 then GameTooltip:AddLine("+" .. (#names - 25) .. " more", 0.6, 0.6, 0.6) end
                     end
@@ -520,28 +415,29 @@ function RS:MemberFrame()
                 row:Hide()
             end
         end
-        if #list == 0 then
-            self.profEmpty:SetText(Grey("No profession data for " .. BW:Short(name) .. " yet. They need Border Watch, "
-                .. "and to open each profession window once."))
-        else
-            self.profEmpty:SetText("")
-        end
+        self.profEmpty:SetText(#list == 0 and Grey("No profession data yet. They need Border Watch, and to open each profession window once.") or "")
+        self.profEmpty:SetShown(#list == 0)
+        self:Layout()
     end
 
     BW:Listen("ROSTER_CHANGED", function() f:Refresh() end)
     BW:Listen("PROFS_CHANGED", function() f:Refresh() end)
-    BW:Listen("TRP3_CHANGED", function() f:Refresh() end)
     BW:Listen("NOTES_CHANGED", function() f:RefreshNotes() end)
+    BW:Listen("STRIKES_CHANGED", function() f:RefreshNotes() end)
+    BW:Listen("SETTINGS_CHANGED", function() if f:IsShown() then f:Dock() end end)
+    main:HookScript("OnDragStop", function() if f:IsShown() then f:Dock() end end)
     f:SetScript("OnShow", function() f:Refresh() end)
     self.mf = f
     return f
 end
 
--- Open the pop-out for a member (from the Roster page or the Home roster).
+-- Open the member panel (from the Roster page or the Home roster). It sits
+-- beside the Border Watch window, so open that too.
 function RS:OpenMember(name)
     if not name then return end
     name = BW:NormalizeName(name) or name
     local f = self:MemberFrame()
+    if not BW.UI.frame:IsShown() then BW.UI.frame:Show() end
     f.member = name
     RequestRoster()
     f:Show()
@@ -660,7 +556,6 @@ local function RowTooltip(row, e)
             end
         end
     end
-    if BW.TRP3:Available() then BW.TRP3:AddTooltip(tt, e.name) end
     tt:AddLine(" ")
     tt:AddLine("Click for details, right-click to whisper", 0.5, 0.8, 1)
     tt:Show()
@@ -681,6 +576,10 @@ function RS:BuildPage(page)
     -- search / filters / actions
     page.search = SearchBox(page, function(t) query = t; page:Refresh() end)
     page.search:SetPoint("TOPLEFT", 6, -28)
+    -- members: their own checklist for the next rank (officers have Officers > Promotions)
+    page.myRank = T:Button(page, "My Rank", 80, 22)
+    page.myRank:SetPoint("LEFT", page.search, "RIGHT", 8, 0)
+    page.myRank:SetScript("OnClick", function() BW.UI:OpenMyRank() end)
     page.offline = CreateFrame("CheckButton", nil, page, "UICheckButtonTemplate")
     page.offline:SetSize(24, 24)
     page.offline:SetPoint("LEFT", page.search, "RIGHT", 10, 0)
@@ -690,22 +589,11 @@ function RS:BuildPage(page)
         BW.db.rosterHideOffline = (not self:GetChecked()) or nil
         page:Refresh()
     end)
-    page.guildBtn = T:Button(page, "Guild window", 100, 22)
-    page.guildBtn:SetPoint("TOPRIGHT", -4, -27)
-    page.guildBtn:SetScript("OnClick", function() BW.Docs.OpenGuildWindow() end)
-    page.guildBtn:SetScript("OnEnter", function(self)
-        GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
-        GameTooltip:AddLine("Blizzard's guild window")
-        GameTooltip:AddLine("Promote, demote, remove and other guild tools.", 0.8, 0.8, 0.8, true)
-        GameTooltip:Show()
-    end)
-    page.guildBtn:SetScript("OnLeave", GameTooltip_Hide)
     page.refreshBtn = T:Button(page, "Refresh", 70, 22)
-    page.refreshBtn:SetPoint("RIGHT", page.guildBtn, "LEFT", -6, 0)
+    page.refreshBtn:SetPoint("TOPRIGHT", -4, -27)
     page.refreshBtn:SetScript("OnClick", function()
         RS.lastRequest = 0
         RequestRoster()
-        BW.TRP3:Invalidate()
         page:Refresh()
     end)
 
@@ -739,6 +627,7 @@ function RS:BuildPage(page)
 
     -- the list
     local scroll = CreateFrame("ScrollFrame", nil, page, "UIPanelScrollFrameTemplate")
+    BW.Theme:AutoHideScrollBar(scroll)
     scroll:SetPoint("TOPLEFT", 0, -78)
     scroll:SetPoint("BOTTOMRIGHT", -26, 0)
     local child = CreateFrame("Frame", nil, scroll)
@@ -751,6 +640,10 @@ function RS:BuildPage(page)
     page.rows = {}
 
     function page:Refresh()
+        local member = not BW:IsOfficer()
+        self.myRank:SetShown(member)
+        self.offline:ClearAllPoints()
+        self.offline:SetPoint("LEFT", member and self.myRank or self.search, "RIGHT", 10, 0)
         if not IsInGuild() then
             self.count:SetText("Join a guild to see the roster.")
             for _, row in ipairs(self.rows) do row:Hide() end

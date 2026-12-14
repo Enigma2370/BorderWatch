@@ -3,6 +3,214 @@ Guild addon for <Barrens Border Watch> on WoW Forever.
 Newest version first.
 
 ==========================================================================
+v0.9.26
+==========================================================================
+- Scroll bars only show when there's something to scroll (Roster,
+  member lists, Recruitment messages, Home and Events text, the page
+  editor, ...). They appear as soon as the content grows past the box.
+
+==========================================================================
+v0.9.25
+==========================================================================
+- Rank editor: Export and Import are gone (too much). Set up ranks with
+  the editor itself, or Start over from your guild's ranks or the
+  example.
+
+==========================================================================
+v0.9.24
+==========================================================================
+- Promotions are now fully customizable, so any guild can use Border
+  Watch with its own ranks. Officers > Promotions > Edit ranks opens the
+  rank editor:
+  - Your guild's ranks are listed from the game, highest first.
+  - For each rank: whether it's an officer rank, which ranks it can be
+    promoted to, which classes suit it (used to suggest a path), and its
+    requirements for the next rank.
+  - Requirement types: days in the guild, days at this rank, events
+    attended, events in a row, and "officer ticks it off" (anything you
+    like: joined the Discord, passed a council vote, ...). Each has its
+    own description, and they can be reordered or removed.
+  - Changes are only made when you press Save; saving shares the setup
+    with the whole guild (only officers' setups are accepted).
+  - Export gives the setup as plain text to copy and share; Import takes
+    one from another guild (or one you edited by hand).
+  - Start over: begin again from your guild's own ranks, or from the
+    Barrens Border Watch example.
+- New guilds start with the Barrens Border Watch example when their rank
+  names match it, otherwise with their own ranks (the top ranks as
+  officer ranks) and no requirements.
+- You can't save a setup that takes away your own officer rank, or one
+  with no officer ranks at all.
+- Path suggestions only name ranks the member can actually be promoted
+  to next.
+
+==========================================================================
+v0.9.23
+==========================================================================
+- Options > Appearance: Guild window size, Minimized or Maximized. It's
+  the same setting as the minimize / maximize button on Blizzard's guild
+  window, and applies the next time the guild window opens. Border Watch
+  only changes the setting, so it can't trip the guild window's
+  protections.
+
+==========================================================================
+v0.9.22
+==========================================================================
+- Bank: bank alts are gone entirely (the bank alt setting, sharing bank
+  alts' bags and gold, and their saved data). The vault is what the Bank
+  tab shows.
+- Bank: the List view is gone; the grid is the only view. The Guild bank
+  section is gone from Options with it.
+- Bank: looks more like Blizzard's guild bank. The tabs are square icon
+  buttons in quick-slot frames (still along the top; hover for the name),
+  the selected tab's name sits in Blizzard's name banner above the grid,
+  and each pair of columns has the guild bank's slot background.
+- Professions is now called Crafting.
+
+==========================================================================
+v0.9.21
+==========================================================================
+- Options overhaul:
+  - Appearance now includes the guild window setting (open beside the
+    guild window and close with it); the separate Guild window section is
+    gone.
+  - Notifications: Unlock is a button (Unlock position / Lock position)
+    instead of a tick box, next to Test and Reset position.
+  - Guild bank: the Vault view / List view switch moved here from the
+    Bank tab. The "This character is a guild bank alt" option is gone
+    (characters already marked stay marked).
+  - Officers is hidden completely for non-officers (it used to show an
+    empty section); Help and Troubleshooting move up in its place.
+
+==========================================================================
+v0.9.20
+==========================================================================
+- Player notes are now a single Player note per member, shown and edited
+  just like the Note and Officer note: a box under them in the member
+  panel; click it (officers) to edit it in a popup. Empty it to clear it.
+  Still private to officers. Officers > Promotions has an Edit note button
+  for the same note. The separate Player notes window is gone.
+  (Members with several notes from earlier versions show the newest one;
+  saving the note replaces them all.)
+
+==========================================================================
+v0.9.19
+==========================================================================
+- Roster: the Guild window button is gone from the Roster page and the
+  member panel (open Blizzard's guild window with J). Whisper and Invite
+  share the bottom of the member panel.
+
+==========================================================================
+v0.9.18
+==========================================================================
+- Roster: the member details window is redesigned after Blizzard's own
+  guild member window. It's a narrow panel (250 wide, sized to what it
+  shows) docked beside the Border Watch window, on the right, or on the
+  left when there's no room on screen. It moves, scales and closes with
+  Border Watch.
+  - Zone:, Rank: and Last online: lines, then the public and officer
+    notes, professions (hover for recipes, Open when they're online).
+  - Officers: the latest Player note, with Notes (opens all of them, and
+    adding new ones) and Strikes buttons.
+  - Whisper, Invite and Guild window along the bottom.
+
+==========================================================================
+v0.9.17
+==========================================================================
+- Promotions: the promotion RP events (Oath of the Frontier, The Hidden
+  Path, Trial of the Ancestors, The Unbroken Line, Trial of Command & Oath
+  of Command) are no longer listed as requirements. They're where the
+  promotion is given, so members now show as ready without them.
+- The built-in Ranks Info text drops them too. (If your officers have
+  edited Ranks Info in game, edit those lines out there as well.)
+- Promotions: "Willing to moderate, enforce rules fairly and help run
+  events" is no longer a checklist item for Centurion. It's still a
+  requirement, and still listed on the Ranks Info page.
+
+==========================================================================
+v0.9.16
+==========================================================================
+- Tabs: Home, Roster, Events, Professions, Bank, Officers. Guild Bank is
+  now called Bank, and Events sits between Roster and Professions.
+- Roster: My Rank (members), next to the search box, opens your checklist
+  for the next rank (it was Home > My progress).
+- Events: Templates is now called Information and comes before Upcoming.
+- Officers: Recruitment now holds Shouts (the recruitment posts, formerly
+  "Recruitment") and Welcome, switched at the top. Strikes & Blacklist is
+  now called Rulebreakers.
+- Event templates:
+  - Type is a text box: write any type you like.
+  - Length is free text, so "~90" or "~2 hours" work.
+  - Officers set the order by hand with Move up / Move down.
+  - Requirements show only in the details on the right (no longer in the
+    list), labelled "Requirements" (was "Needs"). Same on events.
+
+==========================================================================
+v0.9.15
+==========================================================================
+- New: Events tab, for everyone.
+  - Upcoming: the guild's schedule. Click an event for when and where it
+    is, the host, that night's details and who's coming, and sign up:
+    Going, Maybe or Can't go. A reminder pops up 15 minutes before events
+    you signed up for. Guild calendar events are listed too.
+  - Templates: replaces the old Home > Events Info page. Each kind of
+    event has a template: type (main / sub event), length, usual location,
+    requirements and a description. Starts with the guild's events (Patrol
+    Night, Raid Night, Ring of Honor, Camp Social, and the promotion
+    events). Text written on the old Events Info page is kept as a
+    template.
+  - Officers create and edit templates, schedule events from them (then
+    fill in the details for that night), edit, cancel or delete events,
+    and Log attendance from the Going list.
+  - Attendance (officers): the logged attendance that used to be under
+    Officers > Events.
+- Home: Events Info is gone (see Events > Templates). Upcoming events on
+  the Overview show the Events schedule and open the event on click.
+- Officers tab: Events moved to the Events tab.
+
+==========================================================================
+v0.9.14
+==========================================================================
+- Officers tab now holds everything for running the guild: Recruitment,
+  Promotions, Events, Strikes & Blacklist, and Welcome. The separate
+  Recruitment and Promotions tabs are gone.
+- Members see their own rank checklist under Home > My progress (it used
+  to be the Promotions tab).
+- Strikes and the blacklist are one section: strikes on top, the
+  blacklist below.
+- Strikes can only be given for rules 1-4 (treat others well, no
+  derogatory behaviour, no religion or politics, represent the guild).
+  Rules 5-7 are policies, not rules to break. Set in Ranks.lua
+  (strikeRules).
+- Player notes no longer have their own section: they live in the Roster
+  pop-out (officers), where they already were.
+- Home: in the online list, click a name for their details and
+  right-click to whisper (was the other way round).
+- Removed: Total RP 3 integration (the TRP Profile button and roleplay
+  section in the Roster pop-out, roleplay tooltips, and the Options
+  setting). The Roster pop-out is shorter without it.
+
+==========================================================================
+v0.9.13
+==========================================================================
+- New: Officers tab (officers only), with three sections:
+  - Strikes: log a rule strike against a member, picking the rule from
+    the Guild Rules page and saying what happened. At 3 strikes, Border
+    Watch offers "Remove + blacklist": one click removes them from the
+    guild (as if you typed /gremove) and adds them to the blacklist.
+  - Blacklist: players who aren't welcome back. Officers are warned when
+    a blacklisted player joins the guild, is invited, or is on the roster.
+  - Welcome messages: a shared list of welcome messages. When someone
+    joins, officers get a popup to welcome them in guild chat with the
+    next message. Once one officer has, the popup closes for everyone.
+    Each officer can switch the popup off on that page.
+- Roster pop-out: a Strikes button (officers) shows the member's strike
+  count and opens their strikes.
+- Strikes and the blacklist are private to officers: they only travel over
+  the officer channel, like Player notes.
+- Welcome tour: a step for the Officers tab (officers only).
+
+==========================================================================
 v0.9.12
 ==========================================================================
 - Fixed: the Guild Bank page could show blank boxes, or stay empty even
