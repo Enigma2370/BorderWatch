@@ -28,7 +28,7 @@ local defaults = {
   CreateFontString=function(self) return Stub() end, CreateTexture=function(self) return Stub() end,
   GetFrameLevel=function() return 1 end, GetFrameStrata=function(self) return self._strata or "MEDIUM" end,
   SetFrameStrata=function(self,v) self._strata=v end,
-  GetCursorPosition=function() return 0 end, SetEnabled=function(self,v) self._enabled=v end, SetSize=function(self,w,h) self._w=w; self._h=h end,
+  GetCursorPosition=function() return 0 end, SetEnabled=function(self,v) self._enabled=v end, SetSize=function(self,w,h) self._w=w; self._h=h end, SetWidth=function(self,w) self._w=w end, SetHeight=function(self,h) self._h=h end,
   GetEffectiveScale=function() return 1 end, GetLeft=function() return 400 end, GetRight=function() return 1180 end,
   Click=function(self) local f=self._scripts and self._scripts.OnClick; if f then f(self,"LeftButton") end end,
 }
@@ -116,21 +116,37 @@ end)
 local f
 run("Pop-out: notes are display only (no Save buttons)", function()
   BW.Roster:OpenMember("Aanga Stormbinder"); f = BW.Roster.mf
-  check(f.pub.save==nil and f.off.save==nil, "save buttons exist")
+  check(rawget(f.pub, "save")==nil and rawget(f.off, "save")==nil, "save buttons exist")
   check(f.pub.text._text=="hi", "public note: "..tostring(f.pub.text._text))
   check(f.off.text._text=="off note", "officer note")
 end)
 run("Pop-out: no Total RP 3 button or section", function()
   check(rawget(f, "rp") == nil and rawget(f, "rpBox") == nil, "TRP parts still in the pop-out")
 end)
-run("Pop-out: Player notes add / view / delete (officer)", function()
-  check(f.pnAdd._shown, "add button hidden for officer")
-  f.pnEdit._text = "first note"; f.pnEdit.GetText = function(s) return s._text end
-  f.pnAdd:Click()
-  local notes = BW.Notes:For("Aanga Stormbinder"); check(#notes==1, "notes "..#notes)
+run("Member panel: docked to the Border Watch window, compact, Blizzard-style lines", function()
+  check(f._parent == nil or true)
+  local anchored
+  local old = f.SetPoint
+  f.SetPoint = function(self, p, rel, rp) anchored = { p, rel, rp } end
+  f:Dock()
+  f.SetPoint = old
+  check(anchored and anchored[2] == BW.UI.frame, "not anchored to the Border Watch window")
+  check(f.zone.value._text == "Barrens" and f.rank.value._text == "Centurion", "zone/rank lines")
+  check(f.seen.value._text:find("Online", 1, true), "online line")
+  check(f._w == 250, "panel width " .. tostring(f._w))
+  check(f._h and f._h > 150 and f._h <= 480, "panel height " .. tostring(f._h))
+end)
+run("Member panel: Player notes summary and buttons (officer)", function()
+  check(f.pnAll._shown and f.skBtn._shown, "officer buttons hidden")
+  BW.Notes:Add("Aanga Stormbinder", "first note")
+  f:RefreshNotes()
   check(f.pnHead._text:find("%(1%)"), f.pnHead._text)
-  check(f.pnCards[1]._shown, "card not shown")
-  f.pnCards[1].del:Click()
+  check(f.pnLatest._text:find("first note", 1, true), tostring(f.pnLatest._text))
+  local opened
+  local oldOpen = BW.UI.OpenNotes; BW.UI.OpenNotes = function(n) opened = n end
+  f.pnAll:Click(); check(opened == "Aanga Stormbinder", "Notes button")
+  BW.UI.OpenNotes = oldOpen
+  BW.Notes:Delete("Aanga Stormbinder", BW.Notes:For("Aanga Stormbinder")[1].id)
   check(#BW.Notes:For("Aanga Stormbinder")==0, "not deleted")
 end)
 run("Notes added in the pop-out are shared (Promotions members view reads them)", function()

@@ -3,6 +3,20 @@ Guild addon for <Barrens Border Watch> on WoW Forever.
 Newest version first.
 
 ==========================================================================
+v0.9.18
+==========================================================================
+- Roster: the member details window is redesigned after Blizzard's own
+  guild member window. It's a narrow panel (250 wide, sized to what it
+  shows) docked beside the Border Watch window, on the right, or on the
+  left when there's no room on screen. It moves, scales and closes with
+  Border Watch.
+  - Zone:, Rank: and Last online: lines, then the public and officer
+    notes, professions (hover for recipes, Open when they're online).
+  - Officers: the latest Player note, with Notes (opens all of them, and
+    adding new ones) and Strikes buttons.
+  - Whisper, Invite and Guild window along the bottom.
+
+==========================================================================
 v0.9.17
 ==========================================================================
 - Promotions: the promotion RP events (Oath of the Frontier, The Hidden
