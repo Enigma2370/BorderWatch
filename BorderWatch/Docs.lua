@@ -35,7 +35,7 @@ D.DEFAULTS = {
 [b]Grunt[/b] - New recruit / Inactive member
 
 # Ranking Up
-Ask your Centurions (Officers) about seeking a promotion when you think you are ready. Your progress is on the Promotions tab.
+Ask your Centurions (Officers) about seeking a promotion when you think you are ready. Your progress is under Home > My progress.
 
 ## Grunt -> Scout | Mystic | Raider
 - 1 week of guild membership

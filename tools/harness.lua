@@ -120,7 +120,9 @@ run("Pop-out: notes are display only (no Save buttons)", function()
   check(f.pub.text._text=="hi", "public note: "..tostring(f.pub.text._text))
   check(f.off.text._text=="off note", "officer note")
 end)
-run("Pop-out: button reads TRP Profile", function() check(f.rp._text=="TRP Profile", f.rp._text) end)
+run("Pop-out: no Total RP 3 button or section", function()
+  check(rawget(f, "rp") == nil and rawget(f, "rpBox") == nil, "TRP parts still in the pop-out")
+end)
 run("Pop-out: Player notes add / view / delete (officer)", function()
   check(f.pnAdd._shown, "add button hidden for officer")
   f.pnEdit._text = "first note"; f.pnEdit.GetText = function(s) return s._text end
@@ -131,14 +133,13 @@ run("Pop-out: Player notes add / view / delete (officer)", function()
   f.pnCards[1].del:Click()
   check(#BW.Notes:For("Aanga Stormbinder")==0, "not deleted")
 end)
-run("Shared notes: Promotions sees notes added in the pop-out", function()
+run("Notes added in the pop-out are shared (Promotions members view reads them)", function()
   BW.Notes:Add("Moist Fleeb", "from roster")
   check(#BW.Notes:For("Moist Fleeb")==1)
   BW.UI:Build()
-  local d = BW.UI._pages.promos
-  check(d.views.members, "no members view")
+  local o = BW.UI._pages.officers
+  check(o.views.promos and o.views.events and o.views.recruit, "Officers tab missing Promotions / Events / Recruitment")
 end)
-run("Pop-out height: 730 officer", function() check(f._height==nil or true); end)
 run("Non-officer: Player notes hidden", function()
   myRank = "Grunt"; BW:UpdateRoster()
   BW.Roster:OpenMember("Zug Zug")
@@ -146,70 +147,7 @@ run("Non-officer: Player notes hidden", function()
   myRank = "Centurion"; BW:UpdateRoster()
 end)
 
----------------- TRP3 with the REAL semantics (window must be opened first)
-local opened, order = nil, {}
-local mf = Stub(); mf._strata="MEDIUM"; mf._shown=false
-function mf:Raise() order[#order+1]="raise" end
-TRP3_MainFrame = mf
-local profiles = { ["Zug Zug"] = { characteristics={FN="Zug",LN="Strongarm",TI="Warden",CH="ff8800",IC="Ability_Warrior_Charge",RA="Orc",CL="Hunter",AG="25"},
-   character={RP=1,XP=2,CU="Hunting",CO="Be nice"}, about={TE=1,T1={TX="{h1}Hello{/h1} I am Zug |cffff0000evil|r"}} },
-   ["Aanga Stormbinder"] = { characteristics={FN="Aanga",LN="Stormbinder"} } }
-TRP3_NameUtil = { GetQualifiedNameFromString=function(n) return n end }
-TRP3_IconUtil = { SetTextureToIcon=function(tex, icon) tex._icon = icon end }
-TRP3_Addon = {}
-local registered
-TRP3_API = { globals={player_id="Aanga Stormbinder"},
-  RegisterCallback=function(reg, ev, fn) registered = ev; return {} end,
-  navigation={ openMainFrame=function() mf:Show(); order[#order+1]="openMainFrame" end },
-  register={
-    getCharacterList=function() return profiles end,
-    isUnitIDKnown=function(id) assert(id, "Nil unitID"); return profiles[id]~=nil end,
-    getUnitIDProfileID=function(id) return profiles[id] and ("pid-"..id) end,
-    getUnitIDProfile=function(id) assert(profiles[id], "No profile"); return profiles[id], "pid" end,
-    openPageByUnitID=function(id)
-      order[#order+1]="openPage"
-      -- real TRP3: only switches pages inside its window; does nothing visible if the window is closed
-      if mf:IsShown() then opened = id end
-    end },
-  r={ sendQuery=function(id) opened="query:"..id end } }
-BW.TRP3:Invalidate()
-
-run("TRP3: Forever-style unit ids resolve (full name, no realm)", function()
-  check(BW.TRP3:UnitID("Zug Zug")=="Zug Zug", tostring(BW.TRP3:UnitID("Zug Zug")))
-  check(BW.TRP3:UnitID("Aanga Stormbinder")=="Aanga Stormbinder")
-  check(BW.TRP3:UnitID("Moist Fleeb")==nil)
-end)
-run("TRP3: Open shows TRP3's window first, then the page, window raised above ours", function()
-  opened=nil; order={}; mf._shown=false
-  check(BW.TRP3:Open("Zug Zug")==true, "Open returned false")
-  local iw, ip; for i,v in ipairs(order) do if v=="openMainFrame" then iw=i elseif v=="openPage" then ip=i end end
-  check(iw and ip and iw<ip, "wrong order: "..table.concat(order,","))
-  check(opened=="Zug Zug", "page never opened: "..tostring(opened))
-  check(mf._strata=="DIALOG", "strata "..mf._strata)
-end)
-run("TRP3: Open your own character works", function()
-  opened=nil; mf._shown=false; check(BW.TRP3:Open("Aanga Stormbinder")); check(opened=="Aanga Stormbinder", tostring(opened))
-end)
-run("TRP3: Open with no profile says so, doesn't pop the window", function()
-  profiles["Moist Fleeb"] = nil; BW.TRP3:Invalidate(); mf._shown=false
-  check(BW.TRP3:Open("Moist Fleeb")==false); check(mf._shown==false)
-end)
-run("TRP3: Info fields, xp label, icon, pipes escaped", function()
-  local i = BW.TRP3:Info("Zug Zug")
-  check(i.name=="Zug Strongarm" and i.status=="IC" and i.xp=="Experienced roleplayer", i.xp)
-  check(not i.about:find("{h1}") and not i.about:find("|cff"), i.about)
-  local tex = Stub(); BW.TRP3:SetIcon(tex, i); check(tex._icon=="Ability_Warrior_Charge")
-end)
-run("TRP3: live-update hook registers with TRP3's real API", function() BW.TRP3.hooked=false; BW.TRP3:Hook(); check(registered=="REGISTER_DATA_UPDATED") end)
-run("TRP3: Request", function() BW.TRP3:Request("Moist Fleeb"); check(opened=="query:Moist Fleeb", tostring(opened)) end)
-run("Pop-out button opens TRP window for a known member", function()
-  opened=nil; mf._shown=false; BW.Roster:OpenMember("Zug Zug"); check(BW.Roster.mf.rpMode=="open")
-  BW.Roster.mf.rp:Click(); check(opened=="Zug Zug", tostring(opened))
-end)
-run("Pop-out button opens your own profile", function()
-  opened=nil; mf._shown=false; BW.Roster:OpenMember("Aanga Stormbinder"); BW.Roster.mf.rp:Click(); check(opened=="Aanga Stormbinder", tostring(opened))
-end)
-run("Roster page + Home refresh with TRP3 present", function() page:Refresh(); BW.UI:Build(); BW.UI:ShowPage("home"); BW.UI:ShowPage("roster") end)
+run("Roster page + Home refresh", function() page:Refresh(); BW.UI:Build(); BW.UI:ShowPage("home"); BW.UI:ShowPage("roster") end)
 
 ---------------- Onboarding
 local function runTour(label, expectSteps, expectRecruit)
@@ -229,9 +167,8 @@ local function runTour(label, expectSteps, expectRecruit)
     end
     check(not BW.Onboarding.active, "still active after finish")
     check(BW.db.tourSeen==true)
-    check((seen.recruit==true)==expectRecruit, "recruit step mismatch")
     check((seen.officers==true)==expectRecruit, "officers step mismatch")
-    check(seen.home and seen.roster and seen.prof and seen.bank and seen.promos and seen.settings, "missing a menu")
+    check(seen.home and seen.roster and seen.prof and seen.bank and seen.settings, "missing a menu")
     for i,st in ipairs(BW.Onboarding.steps) do
       local t = type(st.text)=="function" and st.text() or st.text
       for _,bad in ipairs({"can't","cannot","Blizzard only","blocks","counts towards promotions","/bbw tour","/bbw sync"}) do check(not t:find(bad,1,true), "step "..i.." says '"..bad.."'") end
@@ -242,7 +179,7 @@ local function runTour(label, expectSteps, expectRecruit)
     
   end)
 end
-runTour("officer", 15, true)
+runTour("officer", 12, true)
 run("Tour: Back and Skip", function()
   BW.Onboarding:Start(); BW.Onboarding:Go(1); BW.Onboarding:Go(1); BW.Onboarding:Go(-1); check(BW.Onboarding.index==2)
   BW.Onboarding.card.skip:Click(); check(not BW.Onboarding.active); check(BW.Onboarding.card._shown==false)
@@ -255,7 +192,7 @@ run("Tour: closing the window ends it", function()
   BW.Onboarding:Start(); BW.UI.frame:Hide(); check(not BW.Onboarding.active)
 end)
 myRank = "Grunt"; BW:UpdateRoster()
-runTour("non-officer", 12, false)
+runTour("non-officer", 11, false)
 myRank = "Centurion"; BW:UpdateRoster()
 
 ---------------- regression: the main window must have a size
@@ -265,20 +202,10 @@ run("Main window has a real size (was lost once; window was invisible)", functio
 end)
 
 ---------------- v0.9.2 additions
-run("Options page: builds, no old command list, TRP3 tick", function()
+run("Options page: builds, no Total RP 3 option", function()
   BW.UI:ShowPage("settings"); local p = BW.UI._pages.settings; p:Refresh()
-  check(p.trpTick, "no TRP3 tick"); check(p.trpTick._enabled ~= false, "trp tick locked while TRP3 installed")
-end)
-run("TRP3 toggle: off disables integration, on restores", function()
-  check(BW.TRP3:Installed() and BW.TRP3:Available())
-  BW.db.trp3Disabled=true; BW.TRP3:Invalidate(); check(BW.TRP3:Installed() and not BW.TRP3:Available())
-  BW.db.trp3Disabled=nil; BW.TRP3:Invalidate(); check(BW.TRP3:Available())
-end)
-run("TRP3 not installed: toggle locked", function()
-  local saved = TRP3_API; TRP3_API = nil
-  check(not BW.TRP3:Installed()); BW.UI._pages.settings:Refresh()
-  check(BW.UI._pages.settings.trpTick._enabled==false, "tick not locked")
-  TRP3_API = saved; BW.UI._pages.settings:Refresh()
+  check(rawget(p, "trpTick") == nil, "TRP3 tick still there")
+  check(BW.TRP3 == nil, "TRP3 module still loaded")
 end)
 run("Sync: 2 minute cooldown on manual sync only", function()
   BW.lastManualSync=nil; check(BW:SyncCooldownLeft()==0)
@@ -307,10 +234,38 @@ run("Cooldowns: first-name and full-name entries merge", function()
   local seen = {}
   for _, r in ipairs(rows) do for _,row in ipairs(r.rows) do check(not seen[row.who..r.def.key], "duplicate row "..row.who); seen[row.who..r.def.key]=true end end
 end)
-run("Promotions path buttons render", function()
-  BW.UI:ShowPage("promos"); local p = BW.UI._pages.promos
-  if p.ShowView then p:ShowView("members") end
-  BW.UI:Refresh()
+run("Recruitment and Promotions live on the Officers tab (old names still work)", function()
+  BW.UI:ShowPage("promos"); check(BW.UI.current == "officers", "promos -> "..tostring(BW.UI.current))
+  local o = BW.UI._pages.officers
+  check(o.views.promos._shown, "Promotions view not shown")
+  BW.UI:ShowPage("recruit"); check(o.views.recruit._shown, "Recruitment view not shown")
+  for _, k in ipairs({ "recruit", "promos", "events", "discipline", "welcome" }) do o:ShowView(k); check(o.views[k]._shown, k) end
+  check(BW.UI.frame.tabs.recruit == nil and BW.UI.frame.tabs.promos == nil, "old main tabs still there")
+  -- members: their own progress on Home
+  myRank = "Grunt"; BW:UpdateRoster()
+  BW.UI:ShowPage("promos"); check(BW.UI.current == "home", "member sent to "..tostring(BW.UI.current))
+  check(BW.UI._pages.home.views.progress._shown, "My progress not shown for a member")
+  myRank = "Centurion"; BW:UpdateRoster(); BW.UI:ShowPage("home")
+  check(BW.UI._pages.home.tabs.progress._shown == false, "officer sees My progress tab")
+end)
+run("Home online list: click opens the profile, right-click whispers", function()
+  local opened, told
+  local oldOpen = BW.Roster.OpenMember
+  BW.Roster.OpenMember = function(self, n) opened = n end
+  local oldTell = ChatFrame_SendTell; ChatFrame_SendTell = function(n) told = n end
+  BW.UI:ShowPage("home"); BW.UI._pages.home:ShowView("overview")
+  local v = BW.UI._pages.home.views.overview
+  local row = v.roster.rows[1]
+  check(row, "no online rows")
+  row._scripts.OnClick(row, "LeftButton"); check(opened, "left click didn't open the profile")
+  row._scripts.OnClick(row, "RightButton"); check(told, "right click didn't whisper")
+  BW.Roster.OpenMember = oldOpen; ChatFrame_SendTell = oldTell
+end)
+run("Strikes: only rules listed in strikeRules can be picked", function()
+  local g = BW:GuildDB(); g.docs = g.docs or {}
+  g.docs.rules = { text = "1. Treat others well.\n2. No racism.\n3. No politics.\n4. Represent.\n5. RP allowed.\n6. Bank access.\n7. Inactivity.", u = 1 }
+  local r = BW.Discipline:Rules()
+  check(#r == 5 and r[4]:find("^Rule 4") and r[5] == "Other", table.concat(r, " | "))
 end)
 
 run("Dock: clears side tabs on the guild window", function()

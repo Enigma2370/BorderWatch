@@ -310,7 +310,7 @@ function Pr:LogEvent(eventName)
     g.events[e.id] = e
     BW.Comm:Send("E", Pr.EncodeEvent(e))
     BW:Fire("PROMOS_CHANGED")
-    BW:Print(string.format("Logged \"%s\" with %d attendees. Fix anyone missing in the Promotions tab.", e.name, count))
+    BW:Print(string.format("Logged \"%s\" with %d attendees. Fix anyone missing under Officers > Events.", e.name, count))
 end
 
 -- Log an event with a known attendee list (e.g. the "Going" sign-ups).
@@ -331,7 +331,7 @@ function Pr:LogEventWith(eventName, attendees, when)
     g.events[e.id] = e
     BW.Comm:Send("E", Pr.EncodeEvent(e))
     BW:Fire("PROMOS_CHANGED")
-    BW:Print(string.format("Logged \"%s\" with %d attendees from the sign-ups. Fix anyone missing in the Promotions tab.", e.name, count))
+    BW:Print(string.format("Logged \"%s\" with %d attendees from the sign-ups. Fix anyone missing under Officers > Events.", e.name, count))
 end
 
 function Pr:SetAttendance(eventId, name, here)

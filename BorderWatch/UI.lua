@@ -1348,7 +1348,7 @@ local function OpenNotes(member)
 end
 UI.OpenNotes = OpenNotes -- (the Roster pop-out has a button for it)
 -- shared building blocks for pages built in other files (Officers.lua)
-UI.lib = { Label = Label, MakeList = MakeList, Dropdown = Dropdown }
+UI.lib = { Label = Label, MakeList = MakeList, Dropdown = Dropdown, BuildRecruit = BuildRecruit }
 
 ---------------------------------------------------------------------------
 -- Promotions page: Members / Events / Player notes
@@ -1815,73 +1815,12 @@ local function BuildEventsView(page, view)
     end
 end
 
-local function BuildNotesView(page, view)
-    local title = Label(view, "Player notes", "GameFontNormalLarge")
-    title:SetPoint("TOPLEFT", 4, -2)
-    local hint = Label(view, "Private to officers. Click a member to read or add notes; for new ones, use Open notes in the Members view.", "GameFontDisableSmall")
-    hint:SetPoint("TOPLEFT", 4, -24)
-    view.list = MakeList(view, 24)
-    view.list.scroll:SetPoint("TOPLEFT", 0, -44)
-    view.list.scroll:SetPoint("BOTTOMRIGHT", -26, 0)
-
-    function view:Refresh()
-        local data = {}
-        if BW:IsOfficer() then
-            for _, m in ipairs(BW.Notes:Members()) do
-                local r = BW.roster[m.member]
-                data[#data + 1] = {
-                    text = string.format("%s  |cff888888%s  -  %d note%s, latest %s:|r %s",
-                        BW:ColorName(m.member), r and r.rankName or "not in guild", m.count, m.count == 1 and "" or "s",
-                        BW.Ago(m.latest.t), m.latest.text),
-                    buttons = { { label = "Open", onClick = function() OpenNotes(m.member) end } },
-                    onClick = function() OpenNotes(m.member) end,
-                }
-            end
-        end
-        if #data == 0 then data[1] = { text = "|cff888888No notes yet.|r" } end
-        self.list:SetData(data)
-    end
-end
-
-local function BuildPromotions(page)
-    local views, tabs, current = {}, {}, "members"
-    local defs = {
-        { key = "members", label = "Members", memberLabel = "My progress", build = BuildMembersView },
-        { key = "events", label = "Events", build = BuildEventsView },
-        { key = "notes", label = "Player notes", build = BuildNotesView, officer = true },
-    }
-    for i, def in ipairs(defs) do
-        local b = BW.Theme:Button(page, def.label, 120, 20)
-        b:SetPoint("TOPLEFT", (i - 1) * 124, 0)
-        b:SetScript("OnClick", function() current = def.key; page:Refresh() end)
-        tabs[def.key] = b
-        local v = CreateFrame("Frame", nil, page)
-        v:SetPoint("TOPLEFT", 0, -28)
-        v:SetPoint("BOTTOMRIGHT")
-        v:Hide()
-        def.build(page, v)
-        views[def.key] = v
-    end
-    page.views = views -- (used by the test suite)
-    page.tabs = tabs
-    function page:ShowView(key) -- (used by the welcome tour)
-        if views[key] then current = key; page:Refresh() end
-    end
-
-    function page:Refresh()
-        local officer = BW:IsOfficer()
-        if current == "notes" and not officer then current = "members" end
-        for _, def in ipairs(defs) do
-            tabs[def.key]:SetShown(officer or not def.officer)
-            tabs[def.key]:SetText((not officer and def.memberLabel) or def.label)
-            BW.Theme:SetSelected(tabs[def.key], def.key == current)
-            views[def.key]:SetShown(def.key == current)
-        end
-        views[current]:Refresh()
-    end
-end
-
 BW:Listen("NOTES_CHANGED", function() BW:Debounce("uirefresh", 0.2, function() BW.UI:Refresh() end) end)
+
+-- Promotions (Members) and Events are views on the Officers tab; members see
+-- their own progress as Home > My progress.
+UI.lib.BuildMembersView = BuildMembersView
+UI.lib.BuildEventsView = BuildEventsView
 
 ---------------------------------------------------------------------------
 -- Home: Overview (MOTD, guild info, online roster, upcoming events) and
@@ -2057,18 +1996,16 @@ local function BuildOverview(page, view)
         end)
         self.onlineTitle:SetText("Online  |cff888888" .. #online .. " / " .. total .. "|r")
         local list = {}
-        local TRP = BW.TRP3
         for _, o in ipairs(online) do
             list[#list + 1] = {
                 text = BW:ColorName(o.name):gsub("|T.-|t", "") .. "  |cff888888" .. tostring(o.r.rankName or "") .. "|r",
-                onClick = function() Whisper(o.name) end,
-                onRightClick = function() BW.Roster:OpenMember(o.name) end,
+                onClick = function() BW.Roster:OpenMember(o.name) end,
+                onRightClick = function() Whisper(o.name) end,
                 tooltip = function(tt)
                     tt:AddLine(BW:ColorName(o.name))
                     tt:AddLine(string.format("%s  -  level %s", tostring(o.r.rankName or "?"), tostring(o.r.level or "?")), 1, 1, 1)
                     if o.r.zone then tt:AddLine(o.r.zone, 0.7, 0.7, 0.7) end
-                    tt:AddLine("Click to whisper, right-click for details", 0.5, 0.8, 1)
-                    if TRP:Available() then TRP:AddTooltip(tt, o.name) end
+                    tt:AddLine("Click for details, right-click to whisper", 0.5, 0.8, 1)
                 end,
             }
         end
@@ -2217,6 +2154,7 @@ local function BuildHome(page)
         { key = "rules", label = "Guild Rules", build = BuildDocView("rules", "Guild Rules") },
         { key = "ranks", label = "Ranks Info", build = BuildDocView("ranks", "Ranks Info") },
         { key = "events", label = "Events Info", build = BuildDocView("events", "Events Info") },
+        { key = "progress", label = "My progress", build = BuildMembersView, memberOnly = true },
     }
     for i, def in ipairs(defs) do
         local b = BW.Theme:Button(page, def.label, 120, 20)
@@ -2237,7 +2175,11 @@ local function BuildHome(page)
     end
 
     function page:Refresh()
+        -- officers follow everyone's progress on Officers > Promotions instead
+        local officer = BW:IsOfficer()
+        if current == "progress" and officer then current = "overview" end
         for _, def in ipairs(defs) do
+            tabs[def.key]:SetShown(not (def.memberOnly and officer))
             BW.Theme:SetSelected(tabs[def.key], def.key == current)
             views[def.key]:SetShown(def.key == current)
         end
@@ -2344,26 +2286,16 @@ local function BuildSettings(page)
     reset:SetScript("OnClick", function() BW.Notify:ResetPosition() end)
 
     ---------------- right column
-    Section(page, "Integrations", R2, -4)
-    page.trpTick = Tick(page, "Total RP 3 integration", R2, -26,
-        function() return BW.TRP3:Installed() and BW.TRP3:Enabled() end,
-        function(v) BW.db.trp3Disabled = (not v) or nil; BW.TRP3:Invalidate(); BW:Fire("TRP3_CHANGED") end)
-    ticks[#ticks + 1] = page.trpTick
-    page.trpInfo = Label(page, "", "GameFontDisableSmall")
-    page.trpInfo:SetPoint("TOPLEFT", R2 + 22, -52)
-    page.trpInfo:SetWidth(326)
-    page.trpInfo:SetWordWrap(true)
-
-    Section(page, "Guild bank", R2, -92)
-    ticks[#ticks + 1] = Tick(page, "This character is a guild bank alt", R2, -114,
+    Section(page, "Guild bank", R2, -4)
+    ticks[#ticks + 1] = Tick(page, "This character is a guild bank alt", R2, -26,
         function() return BW.Bank:IsBankAlt() end, function(v) BW.Bank:SetBankAlt(v) end)
 
-    page.officerHead = Section(page, "Officers", R2, -150)
+    page.officerHead = Section(page, "Officers", R2, -62)
     page.officerTicks = {}
-    page.officerTicks[1] = Tick(page, "Open bank requests automatically at the bank", R2, -172,
+    page.officerTicks[1] = Tick(page, "Open bank requests automatically at the bank", R2, -84,
         function() return BW.db.autoRequests ~= false end, function(v) BW.db.autoRequests = v end)
     local rs = BW.db.recruit
-    page.officerTicks[2] = Tick(page, "Recruitment reminders every", R2, -198,
+    page.officerTicks[2] = Tick(page, "Recruitment reminders every", R2, -110,
         function() return rs.remind end, function(v) rs.remind = v end)
     page.interval = CreateFrame("EditBox", nil, page, "InputBoxTemplate")
     page.interval:SetSize(34, 18)
@@ -2379,7 +2311,7 @@ local function BuildSettings(page)
     page.intervalMin:SetPoint("LEFT", page.interval, "RIGHT", 6, 0)
     -- backup for guilds whose rank names don't match Ranks.lua
     page.rankLabel = Label(page, "Also count ranks 0 to", "GameFontHighlightSmall")
-    page.rankLabel:SetPoint("TOPLEFT", R2 + 2, -230)
+    page.rankLabel:SetPoint("TOPLEFT", R2 + 2, -142)
     page.rankBox = CreateFrame("EditBox", nil, page, "InputBoxTemplate")
     page.rankBox:SetSize(26, 18)
     page.rankBox:SetAutoFocus(false)
@@ -2395,43 +2327,34 @@ local function BuildSettings(page)
     page.rankTail:SetPoint("LEFT", page.rankBox, "RIGHT", 6, 0)
     for _, cb in ipairs(page.officerTicks) do ticks[#ticks + 1] = cb end
     page.notOfficer = Label(page, "|cff888888Officer options show here for officers.|r", "GameFontHighlightSmall")
-    page.notOfficer:SetPoint("TOPLEFT", R2, -176)
+    page.notOfficer:SetPoint("TOPLEFT", R2, -88)
 
-    Section(page, "Help", R2, -262)
+    Section(page, "Help", R2, -174)
     local tour = T:Button(page, "Take the tour", 130, 22)
-    tour:SetPoint("TOPLEFT", R2, -284)
+    tour:SetPoint("TOPLEFT", R2, -196)
     tour:SetScript("OnClick", function() BW.Onboarding:Start() end)
     local cmds = Label(page, "|cffffd100/bbw|r  open or close Border Watch\n|cffffd100/bbw options|r  open this page\n|cffffd100/bbw help|r  list all commands", "GameFontHighlightSmall")
     cmds:SetPoint("TOPLEFT", tour, "BOTTOMLEFT", 2, -6)
     cmds:SetJustifyH("LEFT")
     cmds:SetSpacing(2)
 
-    Section(page, "Troubleshooting", R2, -366)
+    Section(page, "Troubleshooting", R2, -278)
     local function Small(text, w, onClick, anchor, dx, y)
         local b = T:Button(page, text, w, 22)
         if anchor then b:SetPoint("LEFT", anchor, "RIGHT", dx or 6, 0) else b:SetPoint("TOPLEFT", R2, y) end
         b:SetScript("OnClick", onClick)
         return b
     end
-    local status = Small("Sync status", 110, function() BW:PrintStatus() end, nil, nil, -390)
+    local status = Small("Sync status", 110, function() BW:PrintStatus() end, nil, nil, -302)
     local cal = Small("Check calendar", 116, function() BW.Calendar:PrintStatus() end, status)
     Small("Last bank scan", 110, function() BW.Bank:PrintVaultLog() end, cal)
-    Small("Reset profession data", 170, function() StaticPopup_Show("BORDERWATCH_RESETPROFS") end, nil, nil, -420)
+    Small("Reset profession data", 170, function() StaticPopup_Show("BORDERWATCH_RESETPROFS") end, nil, nil, -332)
 
     function page:Refresh()
         for _, cb in ipairs(ticks) do cb:SetChecked(cb.get() and true or false) end
         if self.theme.Refresh then self.theme:Refresh() end
         self.scaleValue:SetText(math.floor(UI:Scale() * 100 + 0.5) .. "%")
         self.sizeValue:SetText(math.floor(BW.Notify:Settings().scale * 100 + 0.5) .. "%")
-
-        -- Total RP 3: always listed; locked when it isn't installed
-        local installed = BW.TRP3:Installed()
-        self.trpTick:SetEnabled(installed)
-        self.trpTick.label:SetFontObject(installed and GameFontHighlightSmall or GameFontDisableSmall)
-        self.trpInfo:SetText(installed
-            and (BW.TRP3:Enabled() and "Total RP 3 detected. The Roster pop-out shows a TRP Profile button."
-                or "Total RP 3 detected, integration is off.")
-            or "Total RP 3 not detected. Install it to unlock this option.")
 
         local officer = BW:IsOfficer()
         for _, cb in ipairs(self.officerTicks) do cb:SetShown(officer); cb.label:SetShown(officer) end
@@ -2473,8 +2396,6 @@ local TABS = {
     { key = "roster",   label = "Roster",      build = function(page) BW.Roster:BuildPage(page) end },
     { key = "prof",     label = "Professions", build = BuildProfessions },
     { key = "bank",     label = "Guild Bank",  build = BuildBank },
-    { key = "recruit",  label = "Recruitment", build = BuildRecruit, officer = true },
-    { key = "promos",   label = "Promotions",  build = BuildPromotions },
     { key = "officers", label = "Officers",    build = function(page) BW.OfficerUI:BuildPage(page) end, officer = true },
 }
 
@@ -2602,7 +2523,14 @@ local function CanSee(key)
     return false
 end
 
-function UI:ShowPage(key)
+-- Old page names: Recruitment and Promotions are views on the Officers tab
+-- now (members see their own progress under Home).
+local MOVED = { recruit = { "officers", "recruit" }, promos = { "officers", "promos" } }
+function UI:ShowPage(key, view)
+    if MOVED[key] then
+        key, view = MOVED[key][1], view or MOVED[key][2]
+        if not BW:IsOfficer() then key, view = "home", "progress" end
+    end
     if not CanSee(key) then key = "home" end
     if key == "settings" and self.current ~= "settings" then self.prevPage = self.current end
     if key == "bank" and self.current ~= "bank" then AutoOpenRequests() end
@@ -2611,6 +2539,7 @@ function UI:ShowPage(key)
         page:SetShown(k == key)
         if self.frame.tabs[k] then BW.Theme:SetSelected(self.frame.tabs[k], k == key) end
     end
+    if view and pages[key] and pages[key].ShowView then pages[key]:ShowView(view) end
     self:Refresh()
 end
 
@@ -2835,6 +2764,6 @@ end
 local function QueueRefresh()
     BW:Debounce("uirefresh", 0.2, function() UI:Refresh() end)
 end
-for _, msg in ipairs({ "DOCS_CHANGED", "COOLDOWNS_CHANGED", "SCHEDULE_CHANGED", "SETTINGS_CHANGED", "PROFS_CHANGED", "BANK_CHANGED", "REQUESTS_CHANGED", "RECRUIT_CHANGED", "ROSTER_CHANGED", "PROMOS_CHANGED", "TRP3_CHANGED" }) do
+for _, msg in ipairs({ "DOCS_CHANGED", "COOLDOWNS_CHANGED", "SCHEDULE_CHANGED", "SETTINGS_CHANGED", "PROFS_CHANGED", "BANK_CHANGED", "REQUESTS_CHANGED", "RECRUIT_CHANGED", "ROSTER_CHANGED", "PROMOS_CHANGED" }) do
     BW:Listen(msg, QueueRefresh)
 end

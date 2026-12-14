@@ -3,7 +3,6 @@
 ## Notes: Lightweight guild tools: roster, professions, guild bank, recruitment and promotion tracking.
 ## Author: Shaun & friends
 ## Version: 0.9.13
-## OptionalDeps: totalRP3
 ## SavedVariables: BorderWatchDB
 ## IconTexture: Interface\Icons\INV_Misc_Bag_10
 ## AddonCompartmentFunc: BorderWatch_OnAddonCompartmentClick
@@ -24,7 +23,6 @@ Welcome.lua
 Calendar.lua
 Cooldowns.lua
 Docs.lua
-TRP3.lua
 UI.lua
 Roster.lua
 Officers.lua

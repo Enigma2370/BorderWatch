@@ -1,6 +1,7 @@
 -- Border Watch: Officers tab (Centurions and up).
---   Strikes:   rule strikes per member; at the limit, remove + blacklist
---   Blacklist: players who must not rejoin; officers get warned
+--   Recruitment, Promotions, Events: built by UI.lua, shown here
+--   Strikes & Blacklist: rule strikes per member (at the limit: remove +
+--                        blacklist) and players who must not rejoin
 --   Welcome:   the messages offered when someone joins the guild
 -- Data and syncing live in Discipline.lua and Welcome.lua.
 local _, BW = ...
@@ -336,14 +337,29 @@ local function ListBelow(view, top)
     return list
 end
 
-local function BuildStrikes(view)
+-- Strikes on top, the blacklist below.
+local function BuildDiscipline(view)
     local D = BW.Discipline
-    Header(view, "Strikes", "Rule strikes per member, private to officers. At " .. D:Limit()
+    Header(view, "Strikes", "Rule strikes, private to officers. At " .. D:Limit()
         .. " strikes the member is removed from the guild and blacklisted (Guild Rules). Click a member to see or remove their strikes.")
     view.add = BW.Theme:Button(view, "+ Add strike", 120, 22)
     view.add:SetPoint("TOPRIGHT", -4, 0)
     view.add:SetScript("OnClick", function() O:AddStrike(nil) end)
-    view.list = ListBelow(view, -52)
+    view.strikes = Lib().MakeList(view, 24)
+    view.strikes.scroll:SetPoint("TOPLEFT", 0, -52)
+    view.strikes.scroll:SetPoint("RIGHT", -26, 0)
+    view.strikes.scroll:SetHeight(168)
+
+    local bt = Label(view, "Blacklist", "GameFontNormalLarge")
+    bt:SetPoint("TOPLEFT", 4, -232)
+    local bh = Label(view, "Players who aren't welcome back. Officers are warned when one joins the guild, is invited, or is on the roster.", "GameFontDisableSmall")
+    bh:SetPoint("TOPLEFT", 4, -254)
+    bh:SetWidth(560)
+    view.addBlack = BW.Theme:Button(view, "+ Add to blacklist", 140, 22)
+    view.addBlack:SetPoint("TOPRIGHT", -4, -230)
+    view.addBlack:SetScript("OnClick", function() O:AddBlacklist(nil) end)
+    view.black = ListBelow(view, -276)
+
     function view:Refresh()
         local data, limit = {}, D:Limit()
         for _, e in ipairs(D:Members()) do
@@ -362,19 +378,9 @@ local function BuildStrikes(view)
             }
         end
         if #data == 0 then data[1] = { text = GREY .. "No strikes. Good guild!|r" } end
-        self.list:SetData(data)
-    end
-end
+        self.strikes:SetData(data)
 
-local function BuildBlacklist(view)
-    local D = BW.Discipline
-    Header(view, "Blacklist", "Players who aren't welcome back. Officers get a warning when one of them joins the guild, is invited, or is found on the roster.")
-    view.add = BW.Theme:Button(view, "+ Add to blacklist", 140, 22)
-    view.add:SetPoint("TOPRIGHT", -4, 0)
-    view.add:SetScript("OnClick", function() O:AddBlacklist(nil) end)
-    view.list = ListBelow(view, -52)
-    function view:Refresh()
-        local data = {}
+        data = {}
         for _, e in ipairs(D:BlacklistEntries()) do
             data[#data + 1] = {
                 text = string.format("%s%s|r  %s  %s(added by %s, %s)|r", RED, Esc(e.name),
@@ -385,7 +391,7 @@ local function BuildBlacklist(view)
             }
         end
         if #data == 0 then data[1] = { text = GREY .. "Nobody is on the blacklist.|r" } end
-        self.list:SetData(data)
+        self.black:SetData(data)
     end
 end
 
@@ -429,16 +435,22 @@ local function BuildWelcome(view)
     end
 end
 
+-- Officers tab: Recruitment, Promotions and Events (built by UI.lua), then
+-- Strikes & Blacklist and Welcome.
 function O:BuildPage(page)
-    local views, tabs, current = {}, {}, "strikes"
+    local L = Lib()
+    local views, tabs, current = {}, {}, "recruit"
     local defs = {
-        { key = "strikes", label = "Strikes", build = BuildStrikes },
-        { key = "blacklist", label = "Blacklist", build = BuildBlacklist },
-        { key = "welcome", label = "Welcome messages", build = BuildWelcome },
+        { key = "recruit", label = "Recruitment", build = function(v) L.BuildRecruit(v) end },
+        { key = "promos", label = "Promotions", build = function(v) L.BuildMembersView(v, v) end },
+        { key = "events", label = "Events", build = function(v) L.BuildEventsView(v, v) end },
+        { key = "discipline", label = "Strikes & Blacklist", build = BuildDiscipline },
+        { key = "welcome", label = "Welcome", build = BuildWelcome },
     }
+    local w = 146
     for i, def in ipairs(defs) do
-        local b = BW.Theme:Button(page, def.label, 140, 20)
-        b:SetPoint("TOPLEFT", (i - 1) * 144, 0)
+        local b = BW.Theme:Button(page, def.label, w, 20)
+        b:SetPoint("TOPLEFT", (i - 1) * (w + 4), 0)
         b:SetScript("OnClick", function() current = def.key; page:Refresh() end)
         tabs[def.key] = b
         local v = CreateFrame("Frame", nil, page)
@@ -459,6 +471,6 @@ function O:BuildPage(page)
     end
 end
 
-for _, msg in ipairs({ "STRIKES_CHANGED", "WELCOME_CHANGED" }) do
+for _, msg in ipairs({ "STRIKES_CHANGED", "WELCOME_CHANGED", "RECRUIT_CHANGED", "PROMOS_CHANGED" }) do
     BW:Listen(msg, function() BW:Debounce("uirefresh", 0.2, function() BW.UI:Refresh() end) end)
 end

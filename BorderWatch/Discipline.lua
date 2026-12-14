@@ -221,13 +221,22 @@ end
 -- Rules, for the "which rule" choice: the numbered lines of the Guild Rules
 -- page ("1. Treat others how you want to be treated.").
 ---------------------------------------------------------------------------
+-- Ranks.lua strikeRules lists the rule numbers a strike can be given for
+-- (some rules are guild policy, not something you can break).
+function D:Strikeable(n)
+    local list = BW.RankConfig and BW.RankConfig.strikeRules
+    if not list then return true end
+    for _, r in ipairs(list) do if r == n then return true end end
+    return false
+end
+
 function D:Rules()
     local text = BW.Docs and BW.Docs:Get("rules") or ""
     local out = {}
     for line in (text .. "\n"):gmatch("(.-)\r?\n") do
         line = line:gsub("%[/?%w+[^%]]*%]", ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
         local n, body = line:match("^%s*(%d+)[%.%)]%s*(.+)$")
-        if n then
+        if n and D:Strikeable(tonumber(n)) then
             body = body:gsub("%s+$", "")
             if #body > 60 then body = body:sub(1, 57) .. "..." end
             out[#out + 1] = "Rule " .. n .. ": " .. body

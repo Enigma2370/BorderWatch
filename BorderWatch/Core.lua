@@ -574,7 +574,7 @@ SlashCmdList.BORDERWATCH = function(input)
     else
         BW:Print("Commands:")
         BW:Print("  /bbw - open or close Border Watch")
-        BW:Print("  /bbw options - open the Options page (sync, scale, guild window, Total RP 3, troubleshooting)")
+        BW:Print("  /bbw options - open the Options page (sync, scale, guild window, troubleshooting)")
         BW:Print("  /bbw help - show this list")
         BW:Print("Everything else (sync, tour, bank alt, calendar check, status, resets) is in Options.")
     end

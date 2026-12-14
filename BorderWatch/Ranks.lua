@@ -14,6 +14,13 @@ BW.RankConfig = {
     -- Members at these ranks can approve bank requests and edit promotion progress.
     officerRanks = { "Warlord", "High Centurion", "Centurion" },
 
+    -- Strikes (Officers tab). Rule numbers refer to the numbered lines on the
+    -- Guild Rules page; only these can be picked as the reason for a strike.
+    -- (5 Guild chat is OOC, 6 Bank access, 7 Inactivity are policies, not
+    -- rules you can break.)
+    strikeLimit = 3,
+    strikeRules = { 1, 2, 3, 4 },
+
     ladder = {
         ["Grunt"] = {
             next = { "Scout", "Mystic", "Raider" },

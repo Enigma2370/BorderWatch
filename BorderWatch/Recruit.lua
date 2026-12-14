@@ -184,11 +184,11 @@ function R:Prepare(id)
     if not BW:IsOfficer() then return nil, "Recruitment posting is for officers." end
     local s = self:Settings()
     local msgs = self:Messages()
-    if #msgs == 0 then return nil, "No recruitment messages yet. Type /bbw and open the Recruitment tab." end
+    if #msgs == 0 then return nil, "No recruitment messages yet. Type /bbw and open Officers > Recruitment." end
     local special = R.SPECIAL[s.channel]
     local channel = not special and self.FindChannel(s.channel)
     if not special and not channel then
-        return nil, "You're not in a channel called \"" .. tostring(s.channel) .. "\". Join it, or pick another in the Recruitment tab."
+        return nil, "You're not in a channel called \"" .. tostring(s.channel) .. "\". Join it, or pick another under Officers > Recruitment."
     end
     local key = self:ChannelKey()
     local wait = self:CooldownLeft(key)
@@ -302,7 +302,7 @@ function R:Post()
         BW:Print("Recruitment posting is for officers.")
         return
     end
-    BW:Print("Click a Post button on the Recruitment tab (or Post it on the reminder) to post."
+    BW:Print("Click a Post button under Officers > Recruitment (or Post it on the reminder) to post."
         .. " Blizzard doesn't let addons post from a typed command.")
     BW.UI:Build()
     if not BW.UI.frame:IsShown() then BW.UI.frame:Show() end
@@ -411,7 +411,7 @@ function R:ToastText()
 end
 
 -- The channel row on the reminder. Picking one changes the Recruitment
--- channel (same setting as the dropdown on the Recruitment tab).
+-- channel (same setting as the dropdown under Officers > Recruitment).
 function R:ToastChoices()
     return {
         items = R.ChannelChoices(),

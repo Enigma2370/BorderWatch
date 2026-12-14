@@ -3,12 +3,11 @@
 -- A rebuild of Blizzard's guild roster (name, level, class, rank, zone, note,
 -- last online) with sorting, search and an offline toggle. Click a member to
 -- open the pop-out: the details Blizzard's own member window shows, plus
--- their Border Watch professions, their Player notes (the same notes as the
--- Promotions tab) and a TRP Profile button for Total RP 3.
+-- their Border Watch professions, their Player notes and strikes (officers).
 --
 -- What can and can't be done from an addon:
---   Works here:   viewing everything, whisper, invite, opening the TRP3
---                 profile, and Player notes (add / delete, officers only).
+--   Works here:   viewing everything, whisper, invite, and Player notes
+--                 (add / delete, officers only).
 --   Display only: Blizzard's public and officer notes (the game blocks
 --                 addons from changing them), and promote / demote / remove.
 --                 Those buttons open Blizzard's window, the same way "Edit
@@ -187,10 +186,10 @@ end
 
 function RS:MemberFrame()
     if self.mf then return self.mf end
-    local T, TRP, P = BW.Theme, BW.TRP3, BW.Professions
+    local T, P = BW.Theme, BW.Professions
     local f = CreateFrame("Frame", "BorderWatchMemberFrame", UIParent, "BackdropTemplate")
     T:Panel(f, 0.97, true)
-    f:SetSize(420, 730)
+    f:SetSize(420, 552)
     f:SetPoint("CENTER", UIParent, "CENTER", 600, 0)
     f:SetFrameStrata("DIALOG")
     f:EnableMouse(true)
@@ -238,17 +237,8 @@ function RS:MemberFrame()
     f.invite = T:Button(f, "Invite", 80, 22)
     f.invite:SetPoint("LEFT", f.whisper, "RIGHT", 6, 0)
     f.invite:SetScript("OnClick", function() Invite(f.member) end)
-    f.rp = T:Button(f, "TRP Profile", 100, 22)
-    f.rp:SetPoint("LEFT", f.invite, "RIGHT", 6, 0)
-    f.rp:SetScript("OnClick", function()
-        if f.rpMode == "open" then TRP:Open(f.member) elseif f.rpMode == "request" then TRP:Request(f.member) end
-    end)
-    Tip(f.rp, function(tt)
-        tt:AddLine("Total RP 3")
-        tt:AddLine(f.rpTip or "", 0.8, 0.8, 0.8, true)
-    end)
     f.guildBtn = T:Button(f, "Guild window", 100, 22)
-    f.guildBtn:SetPoint("LEFT", f.rp, "RIGHT", 6, 0)
+    f.guildBtn:SetPoint("LEFT", f.invite, "RIGHT", 6, 0)
     f.guildBtn:SetScript("OnClick", function() BW.Docs.OpenGuildWindow() end)
     Tip(f.guildBtn, function(tt)
         tt:AddLine("Blizzard's guild window")
@@ -259,51 +249,22 @@ function RS:MemberFrame()
     f.pub = NoteField(f, -100, "Public note")
     f.off = NoteField(f, -148, "Officer note")
 
-    -- Total RP 3
-    f.rpHead = Label(f, "Roleplay  |cff888888Total RP 3|r", "GameFontNormal")
-    f.rpHead:SetPoint("TOPLEFT", 18, -198)
-    local rpBox = CreateFrame("Frame", nil, f, "BackdropTemplate")
-    T:Panel(rpBox, 0.35)
-    rpBox:SetPoint("TOPLEFT", 16, -216)
-    rpBox:SetPoint("TOPRIGHT", -16, -216)
-    rpBox:SetHeight(150)
-    f.rpBox = rpBox
-    f.rpIcon = rpBox:CreateTexture(nil, "ARTWORK")
-    f.rpIcon:SetSize(34, 34)
-    f.rpIcon:SetPoint("TOPLEFT", 8, -8)
-    f.rpName = Label(rpBox, "", "GameFontNormal")
-    f.rpName:SetPoint("TOPLEFT", f.rpIcon, "TOPRIGHT", 8, -1)
-    f.rpName:SetWidth(330)
-    f.rpName:SetWordWrap(false)
-    f.rpTitle = Label(rpBox, "", "GameFontDisableSmall")
-    f.rpTitle:SetPoint("TOPLEFT", f.rpName, "BOTTOMLEFT", 0, -2)
-    f.rpTitle:SetWidth(330)
-    f.rpTitle:SetWordWrap(false)
-    f.rpBody = Label(rpBox, "", "GameFontHighlightSmall")
-    f.rpBody:SetPoint("TOPLEFT", 10, -48)
-    f.rpBody:SetWidth(374)
-    f.rpBody:SetJustifyV("TOP")
-    f.rpBody:SetWordWrap(true)
-    f.rpReq = T:Button(rpBox, "Request profile", 130, 22)
-    f.rpReq:SetPoint("BOTTOM", 0, 10)
-    f.rpReq:SetScript("OnClick", function() TRP:Request(f.member) end)
-
     -- professions (Border Watch data)
     f.profHead = Label(f, "Professions  |cff888888Border Watch|r", "GameFontNormal")
-    f.profHead:SetPoint("TOPLEFT", 18, -376)
+    f.profHead:SetPoint("TOPLEFT", 18, -198)
     f.profMeta = Label(f, "", "GameFontDisableSmall")
-    f.profMeta:SetPoint("TOPRIGHT", -18, -378)
+    f.profMeta:SetPoint("TOPRIGHT", -18, -200)
     f.profMeta:SetJustifyH("RIGHT")
     f.profRows = {}
-    for i = 1, MAX_PROF_ROWS do f.profRows[i] = ProfRow(f, i, -396) end
+    for i = 1, MAX_PROF_ROWS do f.profRows[i] = ProfRow(f, i, -218) end
     f.profEmpty = Label(f, "", "GameFontDisableSmall")
-    f.profEmpty:SetPoint("TOPLEFT", 18, -400)
+    f.profEmpty:SetPoint("TOPLEFT", 18, -222)
     f.profEmpty:SetWidth(384)
     f.profEmpty:SetWordWrap(true)
 
-    -- Player notes (Border Watch's own notes, shared with the Promotions tab)
+    -- Player notes (Border Watch's own notes, also in Officers > Promotions)
     local N = BW.Notes
-    local PN_TOP = -548
+    local PN_TOP = -370
     f.pnHead = Label(f, "Player notes", "GameFontNormal")
     f.pnHead:SetPoint("TOPLEFT", 18, PN_TOP)
     f.pnAll = T:Button(f, "Open window", 100, 18)
@@ -361,7 +322,7 @@ function RS:MemberFrame()
         if not self:IsShown() then return end
         local officer = BW:IsOfficer()
         for _, w in ipairs(self.pnParts) do w:SetShown(officer) end
-        self:SetHeight(officer and 730 or 560)
+        self:SetHeight(officer and 552 or 382)
         if not officer or not self.member then return end
         local notes = N:For(self.member)
         self.pnHead:SetText("Player notes  |cff888888(" .. #notes .. ")|r")
@@ -429,19 +390,6 @@ function RS:MemberFrame()
         local isMe = name == BW:Me()
         self.whisper:SetEnabled(online and not isMe and true or false)
         self.invite:SetEnabled(online and not isMe and true or false)
-        if not TRP:Available() then
-            self.rpMode, self.rpTip = nil, "Total RP 3 isn't installed. With it, guild members' roleplay profiles open from here."
-            self.rp:SetText("TRP Profile"); self.rp:SetEnabled(false)
-        elseif TRP:UnitID(name) then
-            self.rpMode, self.rpTip = "open", "Open their profile in Total RP 3."
-            self.rp:SetText("TRP Profile"); self.rp:SetEnabled(true)
-        elseif online and not isMe and TRP:CanRequest() then
-            self.rpMode, self.rpTip = "request", "You haven't seen a profile for them yet. Ask them for it."
-            self.rp:SetText("Request TRP"); self.rp:SetEnabled(true)
-        else
-            self.rpMode, self.rpTip = nil, "No Total RP 3 profile seen for them yet. Profiles arrive when you're near them while they're online."
-            self.rp:SetText("TRP Profile"); self.rp:SetEnabled(false)
-        end
 
         -- Blizzard's notes (read only)
         self.pub.text:SetText(r and r.note and r.note ~= "" and Esc(r.note) or Grey("(none)"))
@@ -449,43 +397,6 @@ function RS:MemberFrame()
         for _, w in ipairs({ self.off.caption, self.off.box }) do w:SetShown(canSee) end
         if canSee then self.off.text:SetText(r.officerNote and r.officerNote ~= "" and Esc(r.officerNote) or Grey("(none)")) end
         self:RefreshNotes()
-
-        -- Total RP 3
-        local info = TRP:Available() and TRP:Info(name) or nil
-        self.rpReq:Hide()
-        if not TRP:Available() then
-            self.rpIcon:SetTexture("Interface\\Icons\\INV_Misc_Book_09")
-            self.rpName:SetText(Grey("Total RP 3 not installed"))
-            self.rpTitle:SetText("")
-            self.rpBody:SetText(Grey("Install Total RP 3 to see roleplay profiles here."))
-        elseif not info then
-            self.rpIcon:SetTexture("Interface\\Icons\\INV_Misc_Book_09")
-            self.rpName:SetText(Grey("No profile seen yet"))
-            self.rpTitle:SetText("")
-            self.rpBody:SetText(Grey("Total RP 3 shares profiles between players who are near each other. "
-                .. "Get close to " .. Esc(BW:Short(name)) .. " or ask for it."))
-            self.rpReq:SetShown(self.rpMode == "request")
-        else
-            TRP:SetIcon(self.rpIcon, info)
-            self.rpName:SetText(TRP.ColoredName(info) or Grey("Profile has no name"))
-            self.rpTitle:SetText(info.title or "")
-            local lines = {}
-            local st = {}
-            if info.status then st[#st + 1] = info.status == "IC" and "|cff40ff40In character|r" or "|cffaaaaaaOut of character|r" end
-            if info.xp then st[#st + 1] = info.xp end
-            if #st > 0 then lines[#lines + 1] = table.concat(st, "  -  ") end
-            local who = {}
-            if info.race then who[#who + 1] = info.race end
-            if info.class then who[#who + 1] = info.class end
-            if info.age then who[#who + 1] = "Age " .. info.age end
-            if #who > 0 then lines[#lines + 1] = table.concat(who, "  ") end
-            if info.residence then lines[#lines + 1] = "|cffffd100Lives in|r " .. info.residence end
-            if info.currently then lines[#lines + 1] = "|cffffd100Currently|r " .. info.currently end
-            if info.ooc then lines[#lines + 1] = "|cffffd100OOC|r " .. info.ooc end
-            if info.about then lines[#lines + 1] = "|cffffd100About|r " .. info.about end
-            if #lines == 0 then lines[1] = Grey("Nothing filled in on their profile.") end
-            self.rpBody:SetText(table.concat(lines, "\n"))
-        end
 
         -- professions
         local list, updated = ProfList(name)
@@ -539,7 +450,6 @@ function RS:MemberFrame()
 
     BW:Listen("ROSTER_CHANGED", function() f:Refresh() end)
     BW:Listen("PROFS_CHANGED", function() f:Refresh() end)
-    BW:Listen("TRP3_CHANGED", function() f:Refresh() end)
     BW:Listen("NOTES_CHANGED", function() f:RefreshNotes() end)
     BW:Listen("STRIKES_CHANGED", function() f:RefreshNotes() end)
     f:SetScript("OnShow", function() f:Refresh() end)
@@ -670,7 +580,6 @@ local function RowTooltip(row, e)
             end
         end
     end
-    if BW.TRP3:Available() then BW.TRP3:AddTooltip(tt, e.name) end
     tt:AddLine(" ")
     tt:AddLine("Click for details, right-click to whisper", 0.5, 0.8, 1)
     tt:Show()
@@ -715,7 +624,6 @@ function RS:BuildPage(page)
     page.refreshBtn:SetScript("OnClick", function()
         RS.lastRequest = 0
         RequestRoster()
-        BW.TRP3:Invalidate()
         page:Refresh()
     end)
 

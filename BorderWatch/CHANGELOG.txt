@@ -3,6 +3,28 @@ Guild addon for <Barrens Border Watch> on WoW Forever.
 Newest version first.
 
 ==========================================================================
+v0.9.14
+==========================================================================
+- Officers tab now holds everything for running the guild: Recruitment,
+  Promotions, Events, Strikes & Blacklist, and Welcome. The separate
+  Recruitment and Promotions tabs are gone.
+- Members see their own rank checklist under Home > My progress (it used
+  to be the Promotions tab).
+- Strikes and the blacklist are one section: strikes on top, the
+  blacklist below.
+- Strikes can only be given for rules 1-4 (treat others well, no
+  derogatory behaviour, no religion or politics, represent the guild).
+  Rules 5-7 are policies, not rules to break. Set in Ranks.lua
+  (strikeRules).
+- Player notes no longer have their own section: they live in the Roster
+  pop-out (officers), where they already were.
+- Home: in the online list, click a name for their details and
+  right-click to whisper (was the other way round).
+- Removed: Total RP 3 integration (the TRP Profile button and roleplay
+  section in the Roster pop-out, roleplay tooltips, and the Options
+  setting). The Roster pop-out is shorter without it.
+
+==========================================================================
 v0.9.13
 ==========================================================================
 - New: Officers tab (officers only), with three sections:
