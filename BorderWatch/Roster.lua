@@ -309,6 +309,10 @@ function RS:MemberFrame()
     f.pnAll = T:Button(f, "Open window", 100, 18)
     f.pnAll:SetPoint("TOPRIGHT", -16, PN_TOP + 3)
     f.pnAll:SetScript("OnClick", function() if f.member and BW.UI.OpenNotes then BW.UI.OpenNotes(f.member) end end)
+    -- strikes (Officers tab), officers only like the notes
+    f.skBtn = T:Button(f, "Strikes", 90, 18)
+    f.skBtn:SetPoint("RIGHT", f.pnAll, "LEFT", -6, 0)
+    f.skBtn:SetScript("OnClick", function() if f.member and BW.OfficerUI then BW.OfficerUI:OpenStrikes(f.member) end end)
     local pnBox = CreateFrame("Frame", nil, f, "BackdropTemplate")
     T:Panel(pnBox, 0.35)
     pnBox:SetPoint("TOPLEFT", 16, PN_TOP - 18)
@@ -351,7 +355,7 @@ function RS:MemberFrame()
             pnEdit:ClearFocus()
         end
     end)
-    f.pnParts = { f.pnHead, f.pnAll, pnBox, addBox, f.pnAdd }
+    f.pnParts = { f.pnHead, f.pnAll, f.skBtn, pnBox, addBox, f.pnAdd }
 
     function f:RefreshNotes()
         if not self:IsShown() then return end
@@ -360,7 +364,12 @@ function RS:MemberFrame()
         self:SetHeight(officer and 730 or 560)
         if not officer or not self.member then return end
         local notes = N:For(self.member)
-        self.pnHead:SetText("Player notes  |cff888888(" .. #notes .. ")  private to officers|r")
+        self.pnHead:SetText("Player notes  |cff888888(" .. #notes .. ")|r")
+        local D = BW.Discipline
+        if D then
+            local n, limit = D:Count(self.member), D:Limit()
+            self.skBtn:SetText(string.format("Strikes %s%d/%d|r", n >= limit and "|cffff5050" or (n > 0 and "|cffffd100" or ""), n, limit))
+        end
         local y = 0
         for i, n in ipairs(notes) do
             local c = self.pnCards[i]
@@ -532,6 +541,7 @@ function RS:MemberFrame()
     BW:Listen("PROFS_CHANGED", function() f:Refresh() end)
     BW:Listen("TRP3_CHANGED", function() f:Refresh() end)
     BW:Listen("NOTES_CHANGED", function() f:RefreshNotes() end)
+    BW:Listen("STRIKES_CHANGED", function() f:RefreshNotes() end)
     f:SetScript("OnShow", function() f:Refresh() end)
     self.mf = f
     return f

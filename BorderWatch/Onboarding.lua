@@ -149,6 +149,14 @@ local STEPS = {
         page = "promos", sub = "notes", tab = "promos", subTab = "notes", when = Officer,
     },
     {
+        title = "Officers",
+        text = "Tools for running the guild:\n\n"
+            .. GOLD .. "Strikes|r: log a rule strike against a member. At three, Border Watch offers to remove them from the guild and blacklist them.\n"
+            .. GOLD .. "Blacklist|r: players who aren't welcome back. You're warned if one joins, is invited or is on the roster.\n"
+            .. GOLD .. "Welcome messages|r: when someone joins, you get a popup to welcome them in guild chat.",
+        page = "officers", tab = "officers", when = Officer,
+    },
+    {
         title = "Options",
         text = function()
             local t = "The " .. GOLD .. "Options|r button: switch theme, scale the window, open Border Watch beside the guild window (J), adjust notifications, sync with the guild"

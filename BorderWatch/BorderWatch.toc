@@ -18,10 +18,14 @@ Bank.lua
 Recruit.lua
 Promotions.lua
 Notes.lua
+Secure.lua
+Discipline.lua
+Welcome.lua
 Calendar.lua
 Cooldowns.lua
 Docs.lua
 TRP3.lua
 UI.lua
 Roster.lua
+Officers.lua
 Onboarding.lua

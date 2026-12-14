@@ -3,6 +3,26 @@ Guild addon for <Barrens Border Watch> on WoW Forever.
 Newest version first.
 
 ==========================================================================
+v0.9.13
+==========================================================================
+- New: Officers tab (officers only), with three sections:
+  - Strikes: log a rule strike against a member, picking the rule from
+    the Guild Rules page and saying what happened. At 3 strikes, Border
+    Watch offers "Remove + blacklist": one click removes them from the
+    guild (as if you typed /gremove) and adds them to the blacklist.
+  - Blacklist: players who aren't welcome back. Officers are warned when
+    a blacklisted player joins the guild, is invited, or is on the roster.
+  - Welcome messages: a shared list of welcome messages. When someone
+    joins, officers get a popup to welcome them in guild chat with the
+    next message. Once one officer has, the popup closes for everyone.
+    Each officer can switch the popup off on that page.
+- Roster pop-out: a Strikes button (officers) shows the member's strike
+  count and opens their strikes.
+- Strikes and the blacklist are private to officers: they only travel over
+  the officer channel, like Player notes.
+- Welcome tour: a step for the Officers tab (officers only).
+
+==========================================================================
 v0.9.12
 ==========================================================================
 - Fixed: the Guild Bank page could show blank boxes, or stay empty even

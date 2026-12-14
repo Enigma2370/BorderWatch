@@ -230,6 +230,7 @@ local function runTour(label, expectSteps, expectRecruit)
     check(not BW.Onboarding.active, "still active after finish")
     check(BW.db.tourSeen==true)
     check((seen.recruit==true)==expectRecruit, "recruit step mismatch")
+    check((seen.officers==true)==expectRecruit, "officers step mismatch")
     check(seen.home and seen.roster and seen.prof and seen.bank and seen.promos and seen.settings, "missing a menu")
     for i,st in ipairs(BW.Onboarding.steps) do
       local t = type(st.text)=="function" and st.text() or st.text
@@ -241,7 +242,7 @@ local function runTour(label, expectSteps, expectRecruit)
     
   end)
 end
-runTour("officer", 14, true)
+runTour("officer", 15, true)
 run("Tour: Back and Skip", function()
   BW.Onboarding:Start(); BW.Onboarding:Go(1); BW.Onboarding:Go(1); BW.Onboarding:Go(-1); check(BW.Onboarding.index==2)
   BW.Onboarding.card.skip:Click(); check(not BW.Onboarding.active); check(BW.Onboarding.card._shown==false)
@@ -481,6 +482,132 @@ run("Ping: goes out ahead of a queued sync; answers counted", function()
   check(n == 1, "answers "..n)
   for _ = 1, 20 do if pump then pump() end end
   C_ChatInfo.SendAddonMessage = oldSAM
+end)
+
+---------------- Officers: strikes, blacklist, welcome messages
+local function Capture()
+  local sent = {}
+  local old = BW.Comm.Send
+  BW.Comm.Send = function(self, t, data, channel, urgent) sent[#sent+1] = { t = t, data = data, channel = channel or "GUILD", urgent = urgent } end
+  return sent, function() BW.Comm.Send = old end
+end
+local function SystemMsg(msg) core._scripts.OnEvent(core, "CHAT_MSG_SYSTEM", msg) end
+
+run("Strikes: add, count, officer channel only, limit, remove", function()
+  local D = BW.Discipline
+  local sent, restore = Capture()
+  local limitHit
+  BW:Listen("STRIKE_LIMIT", function(m, n) limitHit = m end)
+  check(D:AddStrike("Zug Zug", "Rule 2: No racism", "Rude in guild chat") == 1)
+  check(sent[1].t == "SK" and sent[1].channel == "OFFICER", "strike not sent on OFFICER")
+  D:AddStrike("Zug Zug", nil, "Ninja looted"); check(not limitHit, "limit fired early")
+  check(D:AddStrike("Zug Zug", nil, "Again") == 3); check(limitHit == "Zug Zug", "limit not fired")
+  check(#D:Members() == 1 and D:Members()[1].count == 3)
+  D:RemoveStrike(D:StrikesFor("Zug Zug")[1].id); check(D:Count("Zug Zug") == 2)
+  restore()
+end)
+run("Strikes: round trip; ignored from non-officers and on the guild channel", function()
+  local D = BW.Discipline
+  local s = { id = "x1", member = "Zug Zug", rule = "Rule 4: Represent", reason = "trolled ~ a lot", by = "Aanga Stormbinder", t = 100, u = 100 }
+  local back = D.DecodeStrike(D.EncodeStrike(s))
+  check(back.id == "x1" and back.rule == "Rule 4: Represent" and back.reason == "trolled ~ a lot", back.reason)
+  local before = D:Count("Zug Zug")
+  BW.Comm:Dispatch("SK", "Moist Fleeb", D.EncodeStrike({ id = "y1", member = "Zug Zug", reason = "x", by = "Moist Fleeb", t = 1, u = 1 }), "OFFICER")
+  check(D:Count("Zug Zug") == before, "accepted a strike from a non-officer")
+  BW.Comm:Dispatch("SK", "Aanga Stormbinder", D.EncodeStrike({ id = "y2", member = "Zug Zug", reason = "x", by = "Aanga Stormbinder", t = 1, u = 1 }), "GUILD")
+  check(D:Count("Zug Zug") == before, "accepted a strike on the guild channel")
+end)
+run("Strikes: rules come from the Guild Rules page", function()
+  local g = BW:GuildDB(); g.docs = g.docs or {}
+  g.docs.rules = { text = "# Main Rules\n1. Treat others how you want to be treated.\n2. [b]NO[/b] racism.\nnot a rule", u = 1 }
+  local r = BW.Discipline:Rules()
+  check(r[1] == "Rule 1: Treat others how you want to be treated." and r[2] == "Rule 2: NO racism." and r[3] == "Other", table.concat(r, " | "))
+end)
+run("Blacklist: add, loose names, remove, warns on join and invite", function()
+  local D = BW.Discipline
+  local sent, restore = Capture()
+  D:AddBlacklist("Grim Reaper", "Harassment")
+  check(sent[1].t == "BL" and sent[1].channel == "OFFICER")
+  check(D:IsBlacklisted("grimreaper") and D:IsBlacklisted("Grim-Reaper"), "loose name match")
+  local warned
+  local oldShow = BW.Notify.Show
+  BW.Notify.Show = function(self, tag, text) if tag == "blacklist" then warned = text end end
+  SystemMsg("Grim Reaper has joined the guild.")
+  check(warned and warned:find("Grim Reaper", 1, true) and warned:find("Harassment", 1, true), tostring(warned))
+  BW.Notify.Show = oldShow
+  D:RemoveBlacklist(D.Key("Grim Reaper")); check(not D:IsBlacklisted("Grim Reaper"))
+  restore()
+end)
+run("Enforce: Remove + blacklist runs /gremove through the secure button, then blacklists", function()
+  local D = BW.Discipline
+  BW.OfficerUI:Enforce("Zug Zug")
+  local f = _G.BorderWatchEnforceDialog
+  check(f and f._shown, "dialog not shown")
+  f.remove._shown = true
+  f.remove._scripts.OnEnter(f.remove)
+  local o = _G.BorderWatchSecureMacro
+  check(o and o._shown, "secure button not over Remove")
+  check(o.macro == "/gremove Zug Zug", "macro: "..tostring(o.macro))
+  check(D.RemoveMacro("Zug Zug") == "/gremove Zug Zug")
+  o._scripts.PostClick(o, "LeftButton", false)
+  check(D:IsBlacklisted("Zug Zug"), "not blacklisted after removal")
+  D:RemoveBlacklist(D.Key("Zug Zug"))
+end)
+run("Officers tab: officer only, three views refresh", function()
+  BW.UI:ShowPage("officers"); check(BW.UI.current == "officers")
+  local p = BW.UI._pages.officers
+  for _, k in ipairs({ "strikes", "blacklist", "welcome" }) do p:ShowView(k) end
+  BW.OfficerUI:OpenStrikes("Zug Zug"); BW.OfficerUI:AddStrike("Zug Zug"); BW.OfficerUI:AddBlacklist(nil); BW.OfficerUI:EditWelcome(nil)
+  myRank = "Grunt"; BW:UpdateRoster()
+  BW.UI:ShowPage("officers"); check(BW.UI.current ~= "officers", "non-officer saw the Officers tab")
+  myRank = "Centurion"; BW:UpdateRoster()
+end)
+run("Welcome: popup on join, posts /g with the name, tells the guild, rotates", function()
+  local W = BW.Welcome
+  local sent, restore = Capture()
+  W.pending = {}; BW.Notify:Hide()
+  local idx = W:Settings().idx
+  SystemMsg("Bob Newman has joined the guild.")
+  check(BW.Notify:IsShowing("welcome"), "no welcome popup")
+  local btn = BW.Notify.frame.btns[1]
+  btn._shown = true
+  btn._scripts.OnEnter(btn)
+  local o = _G.BorderWatchSecureMacro
+  check(o.macro and o.macro:find("^/g ") and o.macro:find("Bob Newman", 1, true), tostring(o.macro))
+  o._scripts.PostClick(o, "LeftButton", false)
+  check(not BW.Notify:IsShowing("welcome"), "popup still up after welcoming")
+  local wd; for _, s in ipairs(sent) do if s.t == "WD" then wd = s end end
+  check(wd and wd.data == "Bob Newman" and wd.urgent, "WD not sent")
+  check(W:Settings().idx == idx + 1, "didn't rotate")
+  restore()
+end)
+run("Welcome: someone else welcomed them -> popup closes; blacklisted -> no welcome", function()
+  local W = BW.Welcome
+  W.pending = {}; BW.Notify:Hide()
+  SystemMsg("Ann Other has joined the guild.")
+  check(BW.Notify:IsShowing("welcome"))
+  BW.Comm:Dispatch("WD", "Zug Zug", "Ann Other")
+  check(not BW.Notify:IsShowing("welcome"), "popup not closed")
+  BW.Discipline:AddBlacklist("Bad Apple", "griefing")
+  SystemMsg("Bad Apple has joined the guild.")
+  check(#W.pending == 0, "queued a welcome for a blacklisted player")
+  BW.Discipline:RemoveBlacklist(BW.Discipline.Key("Bad Apple")); BW.Notify:Hide()
+end)
+run("Welcome: messages sync only from officers; {name} and {guild} filled in", function()
+  local W = BW.Welcome
+  local m = { id = "zz", order = 9, u = time(), by = "Moist Fleeb", text = "hacked" }
+  BW.Comm:Dispatch("WM", "Moist Fleeb", W.Encode(m))
+  check(not W:Store().zz, "accepted a message from a non-officer")
+  m.by = "Aanga Stormbinder"; m.text = "Hi {name}, welcome to {guild}"
+  BW.Comm:Dispatch("WM", "Aanga Stormbinder", W.Encode(m))
+  check(W:Store().zz)
+  check(W.Format(m.text, "Bob Newman") == "Hi Bob Newman, welcome to Barrens Border Watch", W.Format(m.text, "Bob Newman"))
+  W:Delete("zz")
+end)
+run("Roster pop-out: Strikes button for officers", function()
+  BW.Roster:OpenMember("Zug Zug")
+  local f = BW.Roster.mf
+  check(f.skBtn._shown ~= false, "strike button hidden for officer")
 end)
 
 print(string.format("\n%d passed, %d failed", pass, fail))

@@ -21,4 +21,6 @@ Border Watch is a World of Warcraft addon for the guild <Barrens Border Watch> o
 
 ## Game API notes
 - Blizzard protects parts of its UI. Never click Blizzard buttons from addon code, and never anchor Border Watch frames to Blizzard's guild window (both caused ADDON_ACTION_BLOCKED errors). Posting to chat and opening Blizzard editors use secure macro buttons laid over our own buttons.
+- For anything that must come from a real click (guild chat on Forever, /gremove), use `BW.Secure:Attach(button, macroText, onDone)` from `Secure.lua` in the button's OnEnter.
+- Officer-only data (Player notes, strikes, blacklist) is sent only on the OFFICER channel and dropped by anyone who isn't an officer.
 - Guild sync goes through `Comm.lua` (throttled queue, about one message a second). Small control messages pass `urgent = true` to `Comm:Send`.

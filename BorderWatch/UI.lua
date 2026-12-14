@@ -1347,6 +1347,8 @@ local function OpenNotes(member)
     notesFrame:Refresh()
 end
 UI.OpenNotes = OpenNotes -- (the Roster pop-out has a button for it)
+-- shared building blocks for pages built in other files (Officers.lua)
+UI.lib = { Label = Label, MakeList = MakeList, Dropdown = Dropdown }
 
 ---------------------------------------------------------------------------
 -- Promotions page: Members / Events / Player notes
@@ -2473,6 +2475,7 @@ local TABS = {
     { key = "bank",     label = "Guild Bank",  build = BuildBank },
     { key = "recruit",  label = "Recruitment", build = BuildRecruit, officer = true },
     { key = "promos",   label = "Promotions",  build = BuildPromotions },
+    { key = "officers", label = "Officers",    build = function(page) BW.OfficerUI:BuildPage(page) end, officer = true },
 }
 
 -- Window scale: 70% to 150% in steps of 10%. Pop-out windows follow it.
