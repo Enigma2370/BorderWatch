@@ -708,6 +708,24 @@ run("Promotions: no RP event or 'willing to moderate' items to tick off", functi
   end
 end)
 
+run("Options: bank view setting, unlock button, Officers hidden for members", function()
+  BW.UI:ShowPage("settings"); local p = BW.UI._pages.settings; p:Refresh()
+  check(BW.UI._pages.bank.view == nil or rawget(BW.UI._pages.bank, "view") == nil, "List view button still on the Bank tab")
+  C_Item = C_Item or {}
+  for _, k in ipairs({ "GetItemNameByID", "GetItemIconByID", "GetItemQualityByID", "RequestLoadItemDataByID", "GetItemQualityColor" }) do C_Item[k] = C_Item[k] or function() return nil end end
+  BW.db.bankListView = nil; p:Refresh(); check(p.bankView._text == "Vault view")
+  p.bankView:Click(); check(BW.db.bankListView == true and p.bankView._text == "List view", "bank view toggle")
+  BW.UI:ShowPage("bank"); check(BW.UI._pages.bank.list.scroll._shown, "Bank tab didn't switch to the list")
+  BW.db.bankListView = nil; BW.UI:ShowPage("settings")
+  check(p.unlock._text == "Unlock position")
+  p.unlock:Click(); check(BW.Notify:Settings().unlocked and p.unlock._text == "Lock position", "unlock button")
+  p.unlock:Click(); check(not BW.Notify:Settings().unlocked)
+  check(p.officerHead._shown and p.officerHead.line._shown, "Officers hidden for an officer")
+  myRank = "Grunt"; BW:UpdateRoster(); p:Refresh()
+  check(p.officerHead._shown == false and p.officerHead.line._shown == false and p.rankLabel._shown == false, "Officers section visible to a member")
+  myRank = "Centurion"; BW:UpdateRoster(); p:Refresh()
+end)
+
 print(string.format("\n%d passed, %d failed", pass, fail))
 for _, m in ipairs(chat) do if m:find("rror") then print("CHAT:", m) end end
 os.exit(fail==0 and 0 or 1)

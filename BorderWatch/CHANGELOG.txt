@@ -3,6 +3,21 @@ Guild addon for <Barrens Border Watch> on WoW Forever.
 Newest version first.
 
 ==========================================================================
+v0.9.21
+==========================================================================
+- Options overhaul:
+  - Appearance now includes the guild window setting (open beside the
+    guild window and close with it); the separate Guild window section is
+    gone.
+  - Notifications: Unlock is a button (Unlock position / Lock position)
+    instead of a tick box, next to Test and Reset position.
+  - Guild bank: the Vault view / List view switch moved here from the
+    Bank tab. The "This character is a guild bank alt" option is gone
+    (characters already marked stay marked).
+  - Officers is hidden completely for non-officers (it used to show an
+    empty section); Help and Troubleshooting move up in its place.
+
+==========================================================================
 v0.9.20
 ==========================================================================
 - Player notes are now a single Player note per member, shown and edited

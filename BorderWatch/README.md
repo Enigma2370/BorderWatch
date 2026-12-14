@@ -28,12 +28,11 @@ Blizzard's guild window gets a **Border Watch** button. Turn on docking and Bord
 
 ## Options
 Click the **Options** button in the title bar, or type `/bbw options`. Everything lives there:
-- **Appearance**: theme (Blizzard or Dark; reload your UI after switching) and window scale with the -/+ buttons.
-- **Guild window**: open Border Watch beside the guild window (J) and close it with that window.
+- **Appearance**: theme (Blizzard or Dark; reload your UI after switching), window scale with the -/+ buttons, and whether Border Watch opens beside the guild window (J) and closes with it.
 - **Sync**: **Sync now** (once every 2 minutes; automatic syncing is not limited), **Ping guild** to see who has Border Watch.
-- **Notifications**: size, unlock to drag them, test, reset position.
-- **Guild bank**: mark this character as a bank alt.
-- **Officers**: bank request popup, recruitment reminders, and a backup "ranks 0 to N count as officers" setting.
+- **Notifications**: size, **Unlock position** (shows the anchor so you can drag notifications into place; press again to lock), test, reset position.
+- **Guild bank**: whether the Bank tab shows the vault (tabs and grid) or a searchable list.
+- **Officers** (officers only): bank request popup, recruitment reminders, and a backup "ranks 0 to N count as officers" setting.
 - **Help and troubleshooting**: replay the tour, sync status, calendar check, last bank scan, reset profession data.
 
 ## Install

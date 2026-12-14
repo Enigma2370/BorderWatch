@@ -693,19 +693,18 @@ local function TabButton(parent)
 end
 
 local function BuildBank(page)
-    local query, listView, current = "", false, nil
+    local query, current = "", nil
+    -- Vault view or List view: chosen under Options > Guild bank
+    local function ListView() return BW.db.bankListView == true end
 
     page.search = SearchBox(page, function(t) query = t:lower(); page:Refresh() end)
     page.search:SetPoint("TOPLEFT", 6, -2)
     page.search:SetWidth(220)
-    page.view = BW.Theme:Button(page, "List view", 100, 22)
-    page.view:SetPoint("LEFT", page.search, "RIGHT", 10, 0)
-    page.view:SetScript("OnClick", function() listView = not listView; page:Refresh() end)
     page.info = Label(page, "", "GameFontDisableSmall")
     page.reqBtn = BW.Theme:Button(page, "Requests", 150, 22)
     page.reqBtn:SetPoint("TOPRIGHT", -4, -2)
     page.reqBtn:SetScript("OnClick", function() OpenRequestsWindow() end)
-    page.info:SetPoint("LEFT", page.view, "RIGHT", 12, 0)
+    page.info:SetPoint("LEFT", page.search, "RIGHT", 12, 0)
     page.info:SetPoint("RIGHT", page.reqBtn, "LEFT", -10, 0)
 
     -- vault view
@@ -858,7 +857,7 @@ local function BuildBank(page)
 
     function page:Refresh()
         local v = B:Vault()
-        self.view:SetText(listView and "Vault view" or "List view")
+        local listView = ListView()
         -- officers see every open request; members see their own
         local officer, me, open = B:CanHandle(), BW:Me(), 0
         for _, r in ipairs(B:Requests(false)) do
@@ -2144,6 +2143,7 @@ local function Section(parent, text, x, y)
     line:SetHeight(1)
     line:SetPoint("TOPLEFT", l, "BOTTOMLEFT", 0, -3)
     line:SetWidth(350)
+    l.line = line
     return l
 end
 
@@ -2189,14 +2189,12 @@ local function BuildSettings(page)
     end, function() return T.list end, function(name) return T.labels[name] or name end)
     page.theme:SetPoint("LEFT", themeLabel, "RIGHT", 10, 0)
     page.scaleValue = Stepper(page, "Window scale:", L, -64, function(d) UI:SetScale(UI:Scale() + d) end)
-
-    Section(page, "Guild window", L, -98)
-    ticks[#ticks + 1] = Tick(page, "Open beside the guild window (J) and close with it", L, -120,
+    ticks[#ticks + 1] = Tick(page, "Open beside the guild window (J) and close with it", L, -90,
         function() return BW.db.dock end, function(v) UI:SetDock(v) end)
 
-    Section(page, "Sync", L, -156)
+    Section(page, "Sync", L, -128)
     page.syncBtn = T:Button(page, "Sync now", 130, 22)
-    page.syncBtn:SetPoint("TOPLEFT", L, -178)
+    page.syncBtn:SetPoint("TOPLEFT", L, -150)
     page.syncBtn:SetScript("OnClick", function() BW:ManualSync(); page:Refresh() end)
     local ping = T:Button(page, "Ping guild", 100, 22)
     ping:SetPoint("LEFT", page.syncBtn, "RIGHT", 6, 0)
@@ -2207,24 +2205,37 @@ local function BuildSettings(page)
     page.syncInfo:SetPoint("TOPLEFT", page.syncBtn, "BOTTOMLEFT", 2, -6)
     page.syncInfo:SetWidth(350)
 
-    Section(page, "Notifications", L, -254)
-    page.sizeValue = Stepper(page, "Size:", L, -282, function(d)
+    Section(page, "Notifications", L, -212)
+    page.sizeValue = Stepper(page, "Size:", L, -240, function(d)
         BW.Notify:SetScale(BW.Notify:Settings().scale + d)
         page:Refresh()
     end)
-    ticks[#ticks + 1] = Tick(page, "Unlock: show the anchor so you can drag notifications into place", L, -308,
-        function() return BW.Notify:Settings().unlocked end, function(v) BW.Notify:SetUnlocked(v) end)
-    local test = T:Button(page, "Test notification", 130, 22)
-    test:SetPoint("TOPLEFT", L, -338)
+    -- Unlock shows the anchor so you can drag notifications into place
+    page.unlock = T:Button(page, "Unlock position", 116, 22)
+    page.unlock:SetPoint("TOPLEFT", L, -268)
+    page.unlock:SetScript("OnClick", function()
+        BW.Notify:SetUnlocked(not BW.Notify:Settings().unlocked)
+        page:Refresh()
+    end)
+    local test = T:Button(page, "Test", 70, 22)
+    test:SetPoint("LEFT", page.unlock, "RIGHT", 6, 0)
     test:SetScript("OnClick", function() BW.Notify:Test() end)
-    local reset = T:Button(page, "Reset position", 120, 22)
+    local reset = T:Button(page, "Reset position", 116, 22)
     reset:SetPoint("LEFT", test, "RIGHT", 6, 0)
     reset:SetScript("OnClick", function() BW.Notify:ResetPosition() end)
 
     ---------------- right column
     Section(page, "Guild bank", R2, -4)
-    ticks[#ticks + 1] = Tick(page, "This character is a guild bank alt", R2, -26,
-        function() return BW.Bank:IsBankAlt() end, function(v) BW.Bank:SetBankAlt(v) end)
+    local bankLabel = Label(page, "Bank tab shows:", "GameFontHighlightSmall")
+    bankLabel:SetPoint("TOPLEFT", R2, -32)
+    page.bankView = T:Button(page, "", 110, 22)
+    page.bankView:SetPoint("LEFT", bankLabel, "RIGHT", 10, 0)
+    page.bankView:SetScript("OnClick", function()
+        BW.db.bankListView = (not BW.db.bankListView) or nil
+        page:Refresh()
+    end)
+    page.bankHint = Label(page, "", "GameFontDisableSmall")
+    page.bankHint:SetPoint("LEFT", page.bankView, "RIGHT", 8, 0)
 
     page.officerHead = Section(page, "Officers", R2, -62)
     page.officerTicks = {}
@@ -2262,19 +2273,21 @@ local function BuildSettings(page)
     page.rankTail = Label(page, "as officers (0 = Guild Master)", "GameFontHighlightSmall")
     page.rankTail:SetPoint("LEFT", page.rankBox, "RIGHT", 6, 0)
     for _, cb in ipairs(page.officerTicks) do ticks[#ticks + 1] = cb end
-    page.notOfficer = Label(page, "|cff888888Officer options show here for officers.|r", "GameFontHighlightSmall")
-    page.notOfficer:SetPoint("TOPLEFT", R2, -88)
+    page.officerParts = { page.officerHead, page.officerHead.line, page.interval, page.intervalMin,
+        page.rankLabel, page.rankBox, page.rankTail }
 
-    Section(page, "Help", R2, -174)
+    -- Help and Troubleshooting move up when the Officers section is hidden
+    page.helpHead = Section(page, "Help", R2, -174)
     local tour = T:Button(page, "Take the tour", 130, 22)
     tour:SetPoint("TOPLEFT", R2, -196)
+    page.tour = tour
     tour:SetScript("OnClick", function() BW.Onboarding:Start() end)
     local cmds = Label(page, "|cffffd100/bbw|r  open or close Border Watch\n|cffffd100/bbw options|r  open this page\n|cffffd100/bbw help|r  list all commands", "GameFontHighlightSmall")
     cmds:SetPoint("TOPLEFT", tour, "BOTTOMLEFT", 2, -6)
     cmds:SetJustifyH("LEFT")
     cmds:SetSpacing(2)
 
-    Section(page, "Troubleshooting", R2, -278)
+    page.troubleHead = Section(page, "Troubleshooting", R2, -278)
     local function Small(text, w, onClick, anchor, dx, y)
         local b = T:Button(page, text, w, 22)
         if anchor then b:SetPoint("LEFT", anchor, "RIGHT", dx or 6, 0) else b:SetPoint("TOPLEFT", R2, y) end
@@ -2284,7 +2297,12 @@ local function BuildSettings(page)
     local status = Small("Sync status", 110, function() BW:PrintStatus() end, nil, nil, -302)
     local cal = Small("Check calendar", 116, function() BW.Calendar:PrintStatus() end, status)
     Small("Last bank scan", 110, function() BW.Bank:PrintVaultLog() end, cal)
-    Small("Reset profession data", 170, function() StaticPopup_Show("BORDERWATCH_RESETPROFS") end, nil, nil, -332)
+    local resetProfs = Small("Reset profession data", 170, function() StaticPopup_Show("BORDERWATCH_RESETPROFS") end, nil, nil, -332)
+    function page:PlaceLower(up)
+        local function At(w, y) w:ClearAllPoints(); w:SetPoint("TOPLEFT", R2, y + up) end
+        At(self.helpHead, -174); At(self.tour, -196)
+        At(self.troubleHead, -278); At(status, -302); At(resetProfs, -332)
+    end
 
     function page:Refresh()
         for _, cb in ipairs(ticks) do cb:SetChecked(cb.get() and true or false) end
@@ -2294,8 +2312,12 @@ local function BuildSettings(page)
 
         local officer = BW:IsOfficer()
         for _, cb in ipairs(self.officerTicks) do cb:SetShown(officer); cb.label:SetShown(officer) end
-        for _, w in ipairs({ self.interval, self.intervalMin, self.rankLabel, self.rankBox, self.rankTail }) do w:SetShown(officer) end
-        self.notOfficer:SetShown(not officer)
+        for _, w in ipairs(self.officerParts) do w:SetShown(officer) end
+        self:PlaceLower(officer and 0 or 112)
+        self.unlock:SetText(BW.Notify:Settings().unlocked and "Lock position" or "Unlock position")
+        local list = BW.db.bankListView == true
+        self.bankView:SetText(list and "List view" or "Vault view")
+        self.bankHint:SetText(list and "searchable list, with bank alts" or "the vault's tabs and grid")
         if not self.interval:HasFocus() then self.interval:SetText(tostring(rs.interval or 20)) end
         if not self.rankBox:HasFocus() then self.rankBox:SetText(tostring(BW.db.officerRank or 2)) end
 
