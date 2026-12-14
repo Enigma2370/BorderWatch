@@ -759,7 +759,7 @@ run("Ranks: starting setup is the example when the guild's ranks match it", func
   check(BW.RankConfig.ladder.Grunt and BW.RankConfig.classPaths.HUNTER == "Scout", "example not applied at startup")
 end)
 
-run("Ranks: export / import round trip, and import errors", function()
+run("Ranks: setup text (sync format) round trip, and bad text rejected", function()
   local RS = BW.RankSetup
   local cfg = RS:Starting("example")
   local text = RS:Export(cfg)
@@ -853,23 +853,13 @@ run("Ranks: editor opens from Officers > Promotions, edits a working copy, saves
   restore()
   check(sent[1] and sent[1].t == "RC" and not w.dirty, "Save didn't share")
   check(#BW.RankConfig.ladder.Grunt.reqs == before + 2, "saved setup not applied")
-  -- export window shows the text; import replaces the working copy
-  local exportBtn
-  for _, f in ipairs(frames) do if f._text == "Export" and f._scripts and f._scripts.OnClick then exportBtn = f end end
-  exportBtn:Click()
-  local tw = _G.BorderWatchRanksText
-  check(tw._shown and tw.eb._text:find("rank: Grunt"), "export text")
-  w:Hide(); tw:Hide()
+  check(_G.BorderWatchRanksText == nil, "export/import window still there")
+  for _, f in ipairs(frames) do check(f._text ~= "Export" and f._text ~= "Import", "Export/Import button still there") end
+  w:Hide()
   RS:Save(RS:Starting("example"))
 end)
 
 
-run("Ranks: the example in the README imports", function()
-  local f = assert(io.open(DIR .. "README.md")):read("a")
-  local block = f:match("```\n(BorderWatch ranks v1.-)\n```")
-  local cfg, err = BW.RankSetup:Import(block)
-  check(cfg and #cfg.order == 4 and #cfg.ranks.Member.reqs == 3, tostring(err))
-end)
 
 print(string.format("\n%d passed, %d failed", pass, fail))
 for _, m in ipairs(chat) do if m:find("rror") then print("CHAT:", m) end end

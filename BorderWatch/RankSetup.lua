@@ -1,8 +1,7 @@
 -- Border Watch: the guild's rank setup (ranks, officer ranks, who can be
 -- promoted to what, which classes suit a rank, and the requirements).
 -- Officers edit it in game (Officers > Promotions > Edit ranks); saving
--- shares it with the whole guild. It can be exported as text and imported,
--- so guilds can share setups.
+-- shares it with the whole guild.
 --   g.rankcfg = { order = {names, highest first}, officers = {names},
 --                 ranks = { [name] = { next = {names}, classes = {CLASS}, reqs = {...} } },
 --                 u, by }          (u = 0: a starting setup nobody has saved yet)
@@ -206,7 +205,7 @@ function RS:OnShare(requester)
 end
 
 ---------------------------------------------------------------------------
--- Export / import (plain text, easy to read and edit)
+-- Text form of a setup (what the RC sync message carries)
 --   BorderWatch ranks v1
 --   rank: Grunt | next: Scout, Mystic, Raider
 --   rank: Scout | classes: HUNTER, ROGUE

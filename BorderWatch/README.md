@@ -57,21 +57,9 @@ Every guild sets up its own ranks in game: **Officers > Promotions > Edit ranks.
 - which **classes suit it** (optional; used to suggest a path),
 - its **requirements** for the next rank: *days in the guild*, *days at this rank*, *events attended*, *events in a row*, or *officer ticks it off* (anything else: joined the Discord, passed a council vote...). Each gets its own description.
 
-Nothing changes until you press **Save**, which shares the setup with everyone in the guild. **Export** gives the whole setup as text you can copy and share; **Import** takes a setup from another guild. **Start over...** begins again from your guild's own ranks or from the Barrens Border Watch example. A new guild starts with that example if its rank names match it, otherwise with its own ranks and no requirements.
+Nothing changes until you press **Save**, which shares the setup with everyone in the guild. **Start over...** begins again from your guild's own ranks or from the Barrens Border Watch example. A new guild starts with that example if its rank names match it, otherwise with its own ranks and no requirements.
 
-The text format, if you'd rather write a setup by hand (lines starting with # are ignored):
-```
-BorderWatch ranks v1
-rank: Guild Master | officer
-rank: Officer | officer
-rank: Member | next: Officer
-req: days 30 | A month as a Member
-req: events 4 | Attend 4 guild events
-req: check vote | Officers vote yes
-rank: Recruit | next: Member | classes: WARRIOR, PRIEST
-req: joined 7 | A week in the guild
-```
-`req:` lines belong to the rank above them. Strike rules and the strike limit are still set in `Ranks.lua`.
+Strike rules and the strike limit are still set in `Ranks.lua`.
 
 Day counts begin when the addon first sees someone at their current rank, and an asterisk marks them as estimated. Officers can type the real date into "Rank since", or use the +/- buttons on any counter to fix days or events the addon missed. The +/- buttons never change the Rank since date.
 

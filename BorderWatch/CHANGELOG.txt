@@ -3,6 +3,13 @@ Guild addon for <Barrens Border Watch> on WoW Forever.
 Newest version first.
 
 ==========================================================================
+v0.9.25
+==========================================================================
+- Rank editor: Export and Import are gone (too much). Set up ranks with
+  the editor itself, or Start over from your guild's ranks or the
+  example.
+
+==========================================================================
 v0.9.24
 ==========================================================================
 - Promotions are now fully customizable, so any guild can use Border

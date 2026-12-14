@@ -2,7 +2,7 @@
 -- Left: the guild's ranks. Right: the selected rank's settings (officer
 -- rank, which ranks it can be promoted to, which classes suit it) and its
 -- requirements. Changes are made on a working copy; Save shares them with
--- the guild. Export / Import move a whole setup as text between guilds.
+-- the guild.
 local _, BW = ...
 local RU = BW:NewModule("RanksUI")
 
@@ -34,49 +34,6 @@ local function ReqText(req)
     elseif req.type == "streak" then amount = req.count .. " in a row" end
     return string.format("%s%s|r%s  %s", GREY, RS.TYPE_LABEL[req.type] or req.type,
         amount ~= "" and (" " .. GOLD .. amount .. "|r") or "", (req.label or ""):gsub("|", "||"))
-end
-
----------------------------------------------------------------------------
--- Text window for export / import
----------------------------------------------------------------------------
-local textWin
-local function TextWindow(title, hint, text, onImport)
-    if not textWin then
-        local f = BW.OfficerUI.Dialog("BorderWatchRanksText", 560, 420, "")
-        f:SetFrameStrata("FULLSCREEN_DIALOG")
-        f.hint = Label(f, "", "GameFontDisableSmall")
-        f.hint:SetPoint("TOPLEFT", f.title, "BOTTOMLEFT", 0, -4)
-        f.hint:SetWidth(520)
-        local box = CreateFrame("Frame", nil, f, "BackdropTemplate")
-        BW.Theme:Panel(box, 0.6)
-        box:SetPoint("TOPLEFT", 14, -56)
-        box:SetPoint("BOTTOMRIGHT", -14, 44)
-        local scroll = CreateFrame("ScrollFrame", nil, box, "UIPanelScrollFrameTemplate")
-        scroll:SetPoint("TOPLEFT", 6, -6)
-        scroll:SetPoint("BOTTOMRIGHT", -26, 6)
-        local eb = CreateFrame("EditBox", nil, scroll)
-        eb:SetMultiLine(true)
-        eb:SetAutoFocus(false)
-        eb:SetFontObject(ChatFontNormal)
-        eb:SetWidth(490)
-        eb:SetScript("OnEscapePressed", function() f:Hide() end)
-        scroll:SetScrollChild(eb)
-        box:EnableMouse(true)
-        box:SetScript("OnMouseDown", function() eb:SetFocus() end)
-        f.eb = eb
-        f.import = BW.Theme:Button(f, "Import", 90, 22)
-        f.import:SetPoint("RIGHT", f.close, "LEFT", -6, 0)
-        textWin = f
-    end
-    local f = textWin
-    f.title:SetText(title)
-    f.hint:SetText(hint)
-    f.eb:SetText(text or "")
-    f.import:SetShown(onImport ~= nil)
-    f.import:SetScript("OnClick", function() onImport(f.eb:GetText()) end)
-    f:Show()
-    f.eb:SetFocus()
-    if text and text ~= "" then f.eb:HighlightText() end
 end
 
 ---------------------------------------------------------------------------
@@ -210,29 +167,8 @@ function RU:Build()
     end)
 
     -- bottom bar
-    local export = T:Button(f, "Export", 80, 22)
-    export:SetPoint("BOTTOMLEFT", 14, 12)
-    export:SetScript("OnClick", function()
-        TextWindow("Export ranks", "Copy this (Ctrl+A, Ctrl+C) and share it. Another guild can paste it into Import.",
-            RS:Export(f.cfg))
-    end)
-    local import = T:Button(f, "Import", 80, 22)
-    import:SetPoint("LEFT", export, "RIGHT", 6, 0)
-    import:SetScript("OnClick", function()
-        TextWindow("Import ranks", "Paste a setup exported from Border Watch, then press Import. Nothing is saved until you press Save.",
-            "", function(text)
-                local cfg, err = RS:Import(text)
-                if not cfg then BW:Print("Import failed: " .. tostring(err)) return end
-                cfg.order = RS:MergeOrder(cfg.order)
-                f.cfg = cfg
-                f.selected = cfg.order[1]
-                textWin:Hide()
-                Changed()
-                BW:Print("Imported " .. #cfg.order .. " ranks. Check them, then press Save.")
-            end)
-    end)
     local reset = T:Button(f, "Start over...", 100, 22)
-    reset:SetPoint("LEFT", import, "RIGHT", 6, 0)
+    reset:SetPoint("BOTTOMLEFT", 14, 12)
     reset:SetScript("OnClick", function() StaticPopup_Show("BORDERWATCH_RANKS_RESET") end)
     f.close:SetText("Close")
     f.save = T:Button(f, "Save", 90, 22)
