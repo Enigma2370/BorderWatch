@@ -3,6 +3,15 @@ Guild addon for <Barrens Border Watch> on WoW Forever.
 Newest version first.
 
 ==========================================================================
+v0.9.23
+==========================================================================
+- Options > Appearance: Guild window size, Minimized or Maximized. It's
+  the same setting as the minimize / maximize button on Blizzard's guild
+  window, and applies the next time the guild window opens. Border Watch
+  only changes the setting, so it can't trip the guild window's
+  protections.
+
+==========================================================================
 v0.9.22
 ==========================================================================
 - Bank: bank alts are gone entirely (the bank alt setting, sharing bank

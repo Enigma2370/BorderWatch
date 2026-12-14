@@ -734,6 +734,18 @@ run("Options + Bank: no bank alts or List view, tab banner, unlock button, Offic
   myRank = "Centurion"; BW:UpdateRoster(); p:Refresh()
 end)
 
+run("Options: guild window minimized / maximized (Blizzard's own setting)", function()
+  local cv = { miniCommunitiesFrame = "0" }
+  local oldG, oldS = GetCVar, SetCVar
+  GetCVar = function(k) return cv[k] end; SetCVar = function(k, v) cv[k] = tostring(v) end
+  BW.UI:ShowPage("settings"); local p = BW.UI._pages.settings; p:Refresh()
+  check(p.gwSize._text == "Maximized", tostring(p.gwSize._text))
+  p.gwSize:Click(); check(cv.miniCommunitiesFrame == "1" and p.gwSize._text == "Minimized", "didn't minimize")
+  p.gwSize:Click(); check(cv.miniCommunitiesFrame == "0", "didn't maximize")
+  cv.miniCommunitiesFrame = nil; p:Refresh(); check(p.gwSize._enabled == false, "should be locked without the setting")
+  GetCVar, SetCVar = oldG, oldS
+end)
+
 print(string.format("\n%d passed, %d failed", pass, fail))
 for _, m in ipairs(chat) do if m:find("rror") then print("CHAT:", m) end end
 os.exit(fail==0 and 0 or 1)

@@ -2210,6 +2210,11 @@ local function Stepper(parent, label, x, y, onStep)
     return value
 end
 
+function UI.GuildWindowMinimized()
+    local v = GetCVar and GetCVar("miniCommunitiesFrame")
+    return v == "1"
+end
+
 local function BuildSettings(page)
     local T = BW.Theme
     local L, R2 = 4, 392 -- column x positions
@@ -2226,10 +2231,23 @@ local function BuildSettings(page)
     page.scaleValue = Stepper(page, "Window scale:", L, -64, function(d) UI:SetScale(UI:Scale() + d) end)
     ticks[#ticks + 1] = Tick(page, "Open beside the guild window (J) and close with it", L, -90,
         function() return BW.db.dock end, function(v) UI:SetDock(v) end)
+    -- Blizzard's guild window remembers minimized / maximized in a setting
+    -- (miniCommunitiesFrame) and applies it whenever it opens. Changing the
+    -- setting is all this does, so it can't upset the guild window itself.
+    local gwLabel = Label(page, "Guild window size:", "GameFontHighlightSmall")
+    gwLabel:SetPoint("TOPLEFT", L, -122)
+    page.gwSize = T:Button(page, "", 100, 22)
+    page.gwSize:SetPoint("LEFT", gwLabel, "RIGHT", 10, 0)
+    page.gwSize:SetScript("OnClick", function()
+        SetCVar("miniCommunitiesFrame", UI.GuildWindowMinimized() and "0" or "1")
+        page:Refresh()
+    end)
+    page.gwHint = Label(page, "", "GameFontDisableSmall")
+    page.gwHint:SetPoint("LEFT", page.gwSize, "RIGHT", 8, 0)
 
-    Section(page, "Sync", L, -128)
+    Section(page, "Sync", L, -156)
     page.syncBtn = T:Button(page, "Sync now", 130, 22)
-    page.syncBtn:SetPoint("TOPLEFT", L, -150)
+    page.syncBtn:SetPoint("TOPLEFT", L, -178)
     page.syncBtn:SetScript("OnClick", function() BW:ManualSync(); page:Refresh() end)
     local ping = T:Button(page, "Ping guild", 100, 22)
     ping:SetPoint("LEFT", page.syncBtn, "RIGHT", 6, 0)
@@ -2240,14 +2258,14 @@ local function BuildSettings(page)
     page.syncInfo:SetPoint("TOPLEFT", page.syncBtn, "BOTTOMLEFT", 2, -6)
     page.syncInfo:SetWidth(350)
 
-    Section(page, "Notifications", L, -212)
-    page.sizeValue = Stepper(page, "Size:", L, -240, function(d)
+    Section(page, "Notifications", L, -240)
+    page.sizeValue = Stepper(page, "Size:", L, -268, function(d)
         BW.Notify:SetScale(BW.Notify:Settings().scale + d)
         page:Refresh()
     end)
     -- Unlock shows the anchor so you can drag notifications into place
     page.unlock = T:Button(page, "Unlock position", 116, 22)
-    page.unlock:SetPoint("TOPLEFT", L, -268)
+    page.unlock:SetPoint("TOPLEFT", L, -296)
     page.unlock:SetScript("OnClick", function()
         BW.Notify:SetUnlocked(not BW.Notify:Settings().unlocked)
         page:Refresh()
@@ -2338,6 +2356,12 @@ local function BuildSettings(page)
         for _, w in ipairs(self.officerParts) do w:SetShown(officer) end
         self:PlaceLower(officer and 0 or 112)
         self.unlock:SetText(BW.Notify:Settings().unlocked and "Lock position" or "Unlock position")
+        local known = GetCVar and GetCVar("miniCommunitiesFrame") ~= nil
+        self.gwSize:SetEnabled(known)
+        self.gwSize:SetText(UI.GuildWindowMinimized() and "Minimized" or "Maximized")
+        local gw = _G.CommunitiesFrame
+        self.gwHint:SetText(not known and "not available in this client"
+            or (gw and gw:IsShown() and "applies next time it opens") or "")
         if not self.interval:HasFocus() then self.interval:SetText(tostring(rs.interval or 20)) end
         if not self.rankBox:HasFocus() then self.rankBox:SetText(tostring(BW.db.officerRank or 2)) end
 
