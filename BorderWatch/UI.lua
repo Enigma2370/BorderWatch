@@ -1964,12 +1964,29 @@ local function BuildOverview(page, view)
         local info = D.GuildInfoText()
         self.info:SetText(info ~= "" and info or "|cff888888No guild information set.|r")
 
-        -- upcoming calendar events
+        -- upcoming events: Border Watch's schedule first, then the guild calendar
         local rows = {}
+        for _, e in ipairs(BW.Events:Upcoming()) do
+            if #rows >= 8 then break end
+            if not e.cancelled then
+                local mine = BW.Events:MyStatus(e.id)
+                rows[#rows + 1] = {
+                    text = string.format("|cffffd100%s|r  %s%s", date("%a %b %d  %I:%M %p", e.t), e.title:gsub("|", "||"),
+                        mine and ("  |cff888888(" .. BW.Events.STATUS[mine] .. ")|r") or ""),
+                    onClick = function() BW.EventsUI:Show(e.id) end,
+                    tooltip = function(tt)
+                        tt:AddLine(e.title)
+                        tt:AddLine(date("%A %B %d, %I:%M %p", e.t), 0.7, 0.7, 0.7)
+                        if e.location ~= "" then tt:AddLine(e.location, 0.7, 0.7, 0.7) end
+                        tt:AddLine("Click for details and to sign up", 0.5, 0.8, 1)
+                    end,
+                }
+            end
+        end
         if Cal:Available() then
             if time() - (Cal.scanned or 0) > 60 then Cal:Request() end
-            for i, e in ipairs(Cal:Upcoming()) do
-                if i > 8 then break end
+            for _, e in ipairs(Cal:Upcoming()) do
+                if #rows >= 8 then break end
                 rows[#rows + 1] = {
                     text = string.format("|cffffd100%s|r  %s", date("%a %b %d  %I:%M %p", e.t), e.title),
                     onClick = function() Cal:OpenBlizzardCalendar() end,
@@ -2153,7 +2170,6 @@ local function BuildHome(page)
         { key = "overview", label = "Overview", build = BuildOverview },
         { key = "rules", label = "Guild Rules", build = BuildDocView("rules", "Guild Rules") },
         { key = "ranks", label = "Ranks Info", build = BuildDocView("ranks", "Ranks Info") },
-        { key = "events", label = "Events Info", build = BuildDocView("events", "Events Info") },
         { key = "progress", label = "My progress", build = BuildMembersView, memberOnly = true },
     }
     for i, def in ipairs(defs) do
@@ -2396,6 +2412,7 @@ local TABS = {
     { key = "roster",   label = "Roster",      build = function(page) BW.Roster:BuildPage(page) end },
     { key = "prof",     label = "Professions", build = BuildProfessions },
     { key = "bank",     label = "Guild Bank",  build = BuildBank },
+    { key = "events",   label = "Events",      build = function(page) BW.EventsUI:BuildPage(page) end },
     { key = "officers", label = "Officers",    build = function(page) BW.OfficerUI:BuildPage(page) end, officer = true },
 }
 

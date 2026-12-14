@@ -3,6 +3,29 @@ Guild addon for <Barrens Border Watch> on WoW Forever.
 Newest version first.
 
 ==========================================================================
+v0.9.15
+==========================================================================
+- New: Events tab, for everyone.
+  - Upcoming: the guild's schedule. Click an event for when and where it
+    is, the host, that night's details and who's coming, and sign up:
+    Going, Maybe or Can't go. A reminder pops up 15 minutes before events
+    you signed up for. Guild calendar events are listed too.
+  - Templates: replaces the old Home > Events Info page. Each kind of
+    event has a template: type (main / sub event), length, usual location,
+    requirements and a description. Starts with the guild's events (Patrol
+    Night, Raid Night, Ring of Honor, Camp Social, and the promotion
+    events). Text written on the old Events Info page is kept as a
+    template.
+  - Officers create and edit templates, schedule events from them (then
+    fill in the details for that night), edit, cancel or delete events,
+    and Log attendance from the Going list.
+  - Attendance (officers): the logged attendance that used to be under
+    Officers > Events.
+- Home: Events Info is gone (see Events > Templates). Upcoming events on
+  the Overview show the Events schedule and open the event on click.
+- Officers tab: Events moved to the Events tab.
+
+==========================================================================
 v0.9.14
 ==========================================================================
 - Officers tab now holds everything for running the guild: Recruitment,

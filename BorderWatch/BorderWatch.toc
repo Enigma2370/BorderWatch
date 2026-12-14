@@ -21,9 +21,11 @@ Secure.lua
 Discipline.lua
 Welcome.lua
 Calendar.lua
+Events.lua
 Cooldowns.lua
 Docs.lua
 UI.lua
 Roster.lua
 Officers.lua
+EventsPage.lua
 Onboarding.lua

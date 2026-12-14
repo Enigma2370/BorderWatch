@@ -65,11 +65,6 @@ local STEPS = {
         page = "home", sub = "ranks", tab = "home", subTab = "ranks",
     },
     {
-        title = "Home: Events Info",
-        text = "How guild events and roleplay events work: when they happen, how to sign up, and what's expected.",
-        page = "home", sub = "events", tab = "home", subTab = "events",
-    },
-    {
         title = "Home: My progress",
         text = function()
             local rank = MyRank()
@@ -124,11 +119,24 @@ local STEPS = {
         page = "bank", tab = "bank",
     },
     {
+        title = "Events",
+        text = function()
+            local t = "The guild's schedule. Click an event to see when and where it is, what it's about, and who's coming, then sign up: "
+                .. GOLD .. "Going|r, " .. GOLD .. "Maybe|r or " .. GOLD .. "Can't go|r. You'll get a reminder shortly before events you signed up for.\n\n"
+                .. GOLD .. "Templates|r explains each kind of guild event."
+            if Officer() then
+                t = t .. "\n\nAs an officer you schedule events (from a template, then fill in the details for that night), edit or cancel them, and "
+                    .. GOLD .. "Log attendance|r from the Going list. " .. GOLD .. "Attendance|r lists what's been logged."
+            end
+            return t
+        end,
+        page = "events", sub = "upcoming", tab = "events",
+    },
+    {
         title = "Officers",
         text = "Everything for running the guild, in one tab:\n\n"
             .. GOLD .. "Recruitment|r: shared recruitment posts with a cooldown per channel, and a reminder when it's time to post.\n"
             .. GOLD .. "Promotions|r: every member's checklist for their next rank.\n"
-            .. GOLD .. "Events|r: upcoming guild events; " .. GOLD .. "Log event|r records who is in your group.\n"
             .. GOLD .. "Strikes & Blacklist|r: rule strikes, and at three, removal and the blacklist.\n"
             .. GOLD .. "Welcome|r: when someone joins, a popup to welcome them in guild chat.",
         page = "officers", sub = "recruit", tab = "officers", when = Officer,

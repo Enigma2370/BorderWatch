@@ -1,5 +1,5 @@
 -- Border Watch: Officers tab (Centurions and up).
---   Recruitment, Promotions, Events: built by UI.lua, shown here
+--   Recruitment, Promotions: built by UI.lua, shown here
 --   Strikes & Blacklist: rule strikes per member (at the limit: remove +
 --                        blacklist) and players who must not rejoin
 --   Welcome:   the messages offered when someone joins the guild
@@ -435,7 +435,7 @@ local function BuildWelcome(view)
     end
 end
 
--- Officers tab: Recruitment, Promotions and Events (built by UI.lua), then
+-- Officers tab: Recruitment and Promotions (built by UI.lua), then
 -- Strikes & Blacklist and Welcome.
 function O:BuildPage(page)
     local L = Lib()
@@ -443,11 +443,10 @@ function O:BuildPage(page)
     local defs = {
         { key = "recruit", label = "Recruitment", build = function(v) L.BuildRecruit(v) end },
         { key = "promos", label = "Promotions", build = function(v) L.BuildMembersView(v, v) end },
-        { key = "events", label = "Events", build = function(v) L.BuildEventsView(v, v) end },
         { key = "discipline", label = "Strikes & Blacklist", build = BuildDiscipline },
         { key = "welcome", label = "Welcome", build = BuildWelcome },
     }
-    local w = 146
+    local w = 182
     for i, def in ipairs(defs) do
         local b = BW.Theme:Button(page, def.label, w, 20)
         b:SetPoint("TOPLEFT", (i - 1) * (w + 4), 0)
@@ -474,3 +473,6 @@ end
 for _, msg in ipairs({ "STRIKES_CHANGED", "WELCOME_CHANGED", "RECRUIT_CHANGED", "PROMOS_CHANGED" }) do
     BW:Listen(msg, function() BW:Debounce("uirefresh", 0.2, function() BW.UI:Refresh() end) end)
 end
+
+-- (the Events tab uses the same dialog pieces)
+O.Dialog, O.Input = Dialog, Input

@@ -138,7 +138,7 @@ run("Notes added in the pop-out are shared (Promotions members view reads them)"
   check(#BW.Notes:For("Moist Fleeb")==1)
   BW.UI:Build()
   local o = BW.UI._pages.officers
-  check(o.views.promos and o.views.events and o.views.recruit, "Officers tab missing Promotions / Events / Recruitment")
+  check(o.views.promos and o.views.recruit, "Officers tab missing Promotions / Recruitment")
 end)
 run("Non-officer: Player notes hidden", function()
   myRank = "Grunt"; BW:UpdateRoster()
@@ -239,7 +239,7 @@ run("Recruitment and Promotions live on the Officers tab (old names still work)"
   local o = BW.UI._pages.officers
   check(o.views.promos._shown, "Promotions view not shown")
   BW.UI:ShowPage("recruit"); check(o.views.recruit._shown, "Recruitment view not shown")
-  for _, k in ipairs({ "recruit", "promos", "events", "discipline", "welcome" }) do o:ShowView(k); check(o.views[k]._shown, k) end
+  for _, k in ipairs({ "recruit", "promos", "discipline", "welcome" }) do o:ShowView(k); check(o.views[k]._shown, k) end
   check(BW.UI.frame.tabs.recruit == nil and BW.UI.frame.tabs.promos == nil, "old main tabs still there")
   -- members: their own progress on Home
   myRank = "Grunt"; BW:UpdateRoster()
@@ -563,6 +563,84 @@ run("Roster pop-out: Strikes button for officers", function()
   BW.Roster:OpenMember("Zug Zug")
   local f = BW.Roster.mf
   check(f.skBtn._shown ~= false, "strike button hidden for officer")
+end)
+
+---------------- Events tab: templates, scheduling, sign-ups
+run("Events: starting templates from the guild sheet; Home has no Events Info page", function()
+  local E = BW.Events
+  local names = {}
+  for _, t in ipairs(E:Templates()) do names[t.name] = t end
+  local all = {}; for n in pairs(names) do all[#all+1] = n end
+  check(names["Patrol Night"] and names["Raid Night"] and names["Oath of the Frontier"] and names["Oath of Command"], "missing presets: "..table.concat(all, ", "))
+  check(names["Patrol Night"].kind == "Main event" and names["The Hidden Path"].kind == "Sub event")
+  check(BW.UI._pages.home.views.events == nil, "Events Info still on Home")
+  BW.UI:ShowPage("events"); check(BW.UI.current == "events")
+end)
+run("Events: template and event round trip (tildes, line breaks, pipes)", function()
+  local E = BW.Events
+  local t = { id = "x", kind = "Main event", duration = 90, u = 5, by = "Aanga Stormbinder", name = "A~B",
+    location = "Crossroads", notes = "Bring | food", about = "Line one\nLine ~two" }
+  local b = E.DecodeTemplate(E.EncodeTemplate(t))
+  check(b.name == "A~B" and b.notes == "Bring | food" and b.about == "Line one\nLine ~two" and b.duration == 90, b.about)
+  local e = { id = "e1", tid = "t1", t = 1800000000, u = 7, by = "Aanga Stormbinder", title = "Patrol~Night",
+    location = "XR", host = "Aanga", details = "Meet at\nthe gate", cancelled = true }
+  local c = E.DecodeEvent(E.EncodeEvent(e))
+  check(c.title == "Patrol~Night" and c.details == "Meet at\nthe gate" and c.cancelled and not c.deleted and c.t == 1800000000)
+end)
+run("Events: dates and times", function()
+  local P = BW.Events.ParseWhen
+  local t = P("2026-12-18", "7:30 PM"); local d = os.date("*t", t)
+  check(d.hour == 19 and d.min == 30 and d.day == 18, "7:30 PM")
+  check(os.date("*t", P("2026-12-18", "19:05")).min == 5)
+  check(os.date("*t", P("2026-12-18", "12am")).hour == 0)
+  check(P("12/18/2026", "19:00") == nil and P("2026-12-18", "25:00") == nil, "bad input accepted")
+end)
+run("Events: officer schedules from a template; members sign up; sync rules", function()
+  local E = BW.Events
+  local sent, restore = Capture()
+  local rec = E:SaveEvent({ tid = "t1", title = "", t = time() + 3600, location = "", host = "Aanga", details = "Bring friends" })
+  check(rec and rec.title == "Patrol Night", "title not taken from the template")
+  check(sent[#sent].t == "EE")
+  E:SignUp(rec.id, "yes")
+  check(E:MyStatus(rec.id) == "yes" and sent[#sent].t == "EY")
+  -- someone else's sign-up arrives
+  BW.Comm:Dispatch("EY", "Zug Zug", rec.id .. "~Zug Zug~maybe~" .. BW.ToB36(time()))
+  check(#E:Groups(rec.id).maybe == 1)
+  -- nobody can sign up for someone else who is online
+  BW.Comm:Dispatch("EY", "Moist Fleeb", rec.id .. "~Zug Zug~no~" .. BW.ToB36(time() + 5))
+  check(E:Signups(rec.id)["Zug Zug"].s == "maybe", "spoofed sign-up accepted")
+  -- a member can't schedule (or push) an event
+  myRank = "Grunt"; BW:UpdateRoster()
+  check(E:SaveEvent({ title = "x", t = time() }) == nil)
+  myRank = "Centurion"; BW:UpdateRoster()
+  BW.Comm:Dispatch("EE", "Moist Fleeb", E.EncodeEvent({ id = "zz", t = time(), u = time(), by = "Moist Fleeb", title = "fake", location = "", host = "", details = "" }))
+  check(E:Get("zz") == nil, "event from a non-officer accepted")
+  restore()
+end)
+run("Events: reminder before an event you're going to; UI views refresh", function()
+  local E = BW.Events
+  local rec = E:SaveEvent({ tid = "t3", title = "", t = time() + 600, location = "Orgrimmar", host = "", details = "" })
+  E:SignUp(rec.id, "yes")
+  local shown
+  local old = BW.Notify.Show
+  BW.Notify.Show = function(self, tag, text) if tag == "event" then shown = text end end
+  E:CheckReminders()
+  BW.Notify.Show = old
+  check(shown and shown:find("Ring of Honor", 1, true), tostring(shown))
+  BW.EventsUI:Show(rec.id)
+  local p = BW.UI._pages.events
+  for _, k in ipairs({ "upcoming", "templates", "attendance" }) do p:ShowView(k); check(p.views[k]._shown, k) end
+  BW.EventsUI:EditEvent(nil, "t1"); BW.EventsUI:EditTemplate(nil); BW.EventsUI:EditTemplate(E:Template("t2"))
+  myRank = "Grunt"; BW:UpdateRoster(); BW.UI:ShowPage("events")
+  check(p.tabs.attendance._shown == false, "members see Attendance")
+  myRank = "Centurion"; BW:UpdateRoster()
+end)
+run("Events: old Events Info text kept as a template", function()
+  local g = BW:GuildDB()
+  g.etemplates = nil; g.docs = g.docs or {}; g.docs.events = { text = "Our events are great", u = 10 }
+  local found
+  for _, t in ipairs(BW.Events:Templates()) do if t.about == "Our events are great" then found = t end end
+  check(found, "old Events Info text lost")
 end)
 
 print(string.format("\n%d passed, %d failed", pass, fail))
