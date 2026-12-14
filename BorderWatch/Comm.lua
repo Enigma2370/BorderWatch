@@ -161,13 +161,18 @@ BW:On("CHAT_MSG_ADDON", function(prefix, text, channel, sender)
 end)
 
 Comm:Register("H", function(sender, data) BW:OnHello(sender, data) end)
+Comm:Register("V", function(sender, data) BW:OnVersionReply(sender, data) end)
 
 -- Ping guild (Options): everyone with the addon answers with their version.
 -- Answers go to the whole guild, so only show them if *you* just pinged.
 -- Both messages skip the queue so a big sync doesn't hold them up.
 local PING_WINDOW = 60
-Comm:Register("PI", function(sender) Comm:Send("PO", BW.version, nil, true) end)
+Comm:Register("PI", function(sender, version)
+    BW:NoteVersion(sender, version)
+    Comm:Send("PO", BW.version, nil, true)
+end)
 Comm:Register("PO", function(sender, version)
+    BW:NoteVersion(sender, version)
     if Comm.pingedAt and GetTime() - Comm.pingedAt < PING_WINDOW and not Comm.pingAnswers[sender] then
         Comm.pingAnswers[sender] = tostring(version)
         BW:Print("  " .. BW:Short(sender) .. " answered (v" .. tostring(version) .. ")")

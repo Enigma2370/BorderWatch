@@ -4,7 +4,7 @@ _G.BorderWatch = BW
 
 -- Kept in the code (not just the .toc) because WoW only re-reads .toc files
 -- on a full game restart, so the .toc version can be stale after a /reload.
-BW.version = "0.9.26"
+BW.version = "0.9.27"
 BW.modules = {}
 BW.roster = {}
 
@@ -533,6 +533,7 @@ BW:On("PLAYER_LOGIN", function()
         BW:FullSync()
         C_Timer.After(60, function() BW:FullSync() end)
     end
+    BW:CheckRememberedVersion()
     BW:Listen("ROSTER_CHANGED", function() C_Timer.After(3, LoginSync) end)
     C_Timer.After(20, LoginSync) -- in case the roster is slow to arrive
 end)
@@ -543,19 +544,82 @@ function BW:FullSync()
     self:ShareAll()
 end
 
-local warnedVersion
+---------------------------------------------------------------------------
+-- Update check: compare versions with guild members' addons
+--   Everyone says their version in the login hello (H). Anyone on a newer
+--   version answers an older hello with V (target~version), so you also
+--   hear about updates from people who were online before you. The newest
+--   version seen is remembered (BW.db.newest), so the chat notice comes
+--   back every login until you update. Options > Notifications turns it off.
+---------------------------------------------------------------------------
 local function VersionNumber(v)
-    local a, b, c = tostring(v):match("(%d+)%.(%d+)%.?(%d*)")
-    return (tonumber(a) or 0) * 10000 + (tonumber(b) or 0) * 100 + (tonumber(c) or 0)
+    local a, b, c = tostring(v):match("^(%d+)%.(%d+)%.(%d+)$")
+    if not a then return nil end
+    return tonumber(a) * 1000000 + tonumber(b) * 1000 + tonumber(c)
+end
+BW.VersionNumber = VersionNumber
+
+local announced, answered = false, {}
+local REPLY_WINDOW = 600 -- answer the same player at most once in 10 minutes
+
+function BW:UpdateNoticeOn() return self.db.updateNotice ~= false end
+
+function BW:AnnounceUpdate(force)
+    local n = self.db.newest
+    if not n or not self:UpdateNoticeOn() or (announced and not force) then return end
+    announced = true
+    self:Print(string.format("|cff4fc3f7A newer version of Border Watch is out: |cffffd100v%s|r|cff4fc3f7 (you have v%s).|r " ..
+        "%s has it. Get it from github.com/Enigma2370/BorderWatch/releases or from a guildmate.",
+        n.v, self.version, n.by and self:Short(n.by) or "A guildmate"))
+end
+
+-- Remember a version someone else is running; tell the player if it's newer.
+function BW:NoteVersion(sender, version)
+    if version == "0.10.0" then version = "0.9.1" end -- 0.9.1 was briefly labelled 0.10.0
+    local theirs, mine = VersionNumber(version), VersionNumber(self.version)
+    if not theirs or not mine or theirs <= mine then return theirs end
+    local n = self.db.newest
+    if not n or theirs > (VersionNumber(n.v) or 0) then
+        self.db.newest = { v = version, by = sender, t = time() }
+        announced = false
+    end
+    self:AnnounceUpdate()
+    return theirs
 end
 
 function BW:OnHello(sender, version)
-    if version == "0.10.0" then version = "0.9.1" end -- 0.9.1 was briefly labelled 0.10.0
-    if not warnedVersion and VersionNumber(version) > VersionNumber(self.version) then
-        warnedVersion = true
-        self:Print("A newer version (" .. tostring(version) .. ") is in use in your guild. Grab it from the repo!")
+    local theirs = self:NoteVersion(sender, version)
+    local mine = VersionNumber(self.version)
+    -- they're behind: tell them about this version (after a short random
+    -- wait, so only one of the people online answers)
+    if theirs and mine and theirs < mine and sender then
+        local now = time()
+        if not answered[sender] or now - answered[sender] > REPLY_WINDOW then
+            C_Timer.After(2 + math.random() * 8, function()
+                if answered[sender] and time() - answered[sender] <= REPLY_WINDOW then return end
+                answered[sender] = time()
+                self.Comm:Send("V", sender .. "~" .. self.version, nil, true)
+            end)
+        end
     end
     self:ShareAll(sender)
+end
+
+function BW:OnVersionReply(sender, data)
+    local target, version = tostring(data):match("^(.-)~(.+)$")
+    if not version then return end
+    target = self:NormalizeName(target) or target
+    -- someone already told them about this version (or a newer one)
+    if (VersionNumber(version) or 0) >= (VersionNumber(self.version) or 0) then answered[target] = time() end
+    self:NoteVersion(sender, version)
+end
+
+-- At login: forget a remembered version you've caught up with; otherwise
+-- remind (after the chat window has settled).
+function BW:CheckRememberedVersion()
+    local n = self.db.newest
+    if n and (VersionNumber(n.v) or 0) <= (VersionNumber(self.version) or 0) then self.db.newest = nil return end
+    if n then C_Timer.After(12, function() self:AnnounceUpdate() end) end
 end
 
 ---------------------------------------------------------------------------

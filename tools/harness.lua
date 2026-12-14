@@ -885,6 +885,55 @@ run("Scroll bars: shown only when there's something to scroll", function()
   end
 end)
 
+
+run("Updates: chat notice for a newer version, remembered, replies to older hellos", function()
+  local sent, restore = Capture()
+  BW.db.newest = nil; BW.db.updateNotice = nil
+  local mine = BW.version
+  local a, b, c = mine:match("(%d+)%.(%d+)%.(%d+)")
+  local newer = a .. "." .. b .. "." .. (tonumber(c) + 1)
+  local older = a .. "." .. b .. "." .. (tonumber(c) - 1)
+  -- same or older version: no notice
+  local before = #chat
+  BW:OnHello("Zug Zug", mine); BW:OnHello("Zug Zug", "nonsense"); check(#chat == before and BW.db.newest == nil, "notice for same/bad version")
+  -- newer version in a hello: notice once, remembered
+  BW:OnHello("Moist Fleeb", newer)
+  check(#chat == before + 1 and chat[#chat]:find("v" .. newer, 1, true) and chat[#chat]:find("Moist Fleeb"), "no notice: " .. tostring(chat[#chat]))
+  check(BW.db.newest and BW.db.newest.v == newer, "not remembered")
+  BW:OnHello("Zug Zug", newer); check(#chat == before + 1, "notice repeated in the same session")
+  -- newer versions also come from V replies and ping answers
+  local newest = a .. "." .. b .. "." .. (tonumber(c) + 2)
+  BW:OnVersionReply("Zug Zug", "Aanga Stormbinder~" .. newest)
+  check(BW.db.newest.v == newest and chat[#chat]:find(newest, 1, true), "V reply not noticed")
+  -- someone on an older version says hello: one V reply naming them
+  sent[#sent + 1] = nil
+  local n0 = #sent
+  BW:OnHello("Moist Fleeb", older)
+  local v; for i = n0 + 1, #sent do if sent[i].t == "V" then v = sent[i] end end
+  check(v and v.data == "Moist Fleeb~" .. mine and v.urgent, "no V reply to an older hello")
+  local n1 = #sent; BW:OnHello("Moist Fleeb", older)
+  for i = n1 + 1, #sent do check(sent[i].t ~= "V", "answered the same player twice") end
+  -- someone else already answered this player: stay quiet
+  BW:OnVersionReply("Zug Zug", "Zug Zug~" .. mine)
+  local n2 = #sent; BW:OnHello("Zug Zug", older)
+  for i = n2 + 1, #sent do check(sent[i].t ~= "V", "answered after someone else did") end
+  restore()
+  -- the setting turns it off; ticking it back on shows it again
+  BW.db.updateNotice = false
+  BW.db.newest = { v = a .. "." .. b .. "." .. (tonumber(c) + 5), by = "Zug Zug", t = time() }
+  before = #chat; BW:AnnounceUpdate(true); check(#chat == before, "notice while turned off")
+  BW.UI:ShowPage("settings"); local p = BW.UI._pages.settings; p:Refresh()
+  local tick
+  for _, f in ipairs(frames) do local l = rawget(f, "label"); if type(l) == "table" and l._text == "Tell me in chat when a newer version is out" then tick = f end end
+  check(tick and tick._checked == false, "Options tick missing / wrong")
+  tick._checked = true; tick._scripts.OnClick(tick)
+  check(BW.db.updateNotice == true and #chat == before + 1, "ticking it on didn't show the notice")
+  -- caught up: the remembered version is forgotten at login
+  BW.db.newest = { v = mine, by = "Zug Zug", t = time() }
+  BW:CheckRememberedVersion(); check(BW.db.newest == nil, "kept a version you already have")
+  BW.db.updateNotice = nil
+end)
+
 print(string.format("\n%d passed, %d failed", pass, fail))
 for _, m in ipairs(chat) do if m:find("rror") then print("CHAT:", m) end end
 os.exit(fail==0 and 0 or 1)

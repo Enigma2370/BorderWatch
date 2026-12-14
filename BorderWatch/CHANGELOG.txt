@@ -3,6 +3,20 @@ Guild addon for <Barrens Border Watch> on WoW Forever.
 Newest version first.
 
 ==========================================================================
+v0.9.27
+==========================================================================
+- Update notice: Border Watch compares its version with your guildmates'
+  addons and tells you in chat when a newer version is out (which
+  version, who has it, and where to get it).
+  - You now hear about it right after you log in, too: anyone online
+    with a newer version answers your login hello (only one of them).
+  - It's remembered, so the reminder comes back every login until you
+    update, even if that guildmate is offline.
+  - Ping guild answers count as well.
+  - Options > Notifications: "Tell me in chat when a newer version is
+    out" (on by default).
+
+==========================================================================
 v0.9.26
 ==========================================================================
 - Scroll bars only show when there's something to scroll (Roster,
