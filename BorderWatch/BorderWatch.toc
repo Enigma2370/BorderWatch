@@ -2,7 +2,7 @@
 ## Title: Border Watch
 ## Notes: Lightweight guild tools: roster, professions, guild bank, recruitment and promotion tracking.
 ## Author: Shaun & friends
-## Version: 0.9.25
+## Version: 0.9.26
 ## SavedVariables: BorderWatchDB
 ## IconTexture: Interface\Icons\INV_Misc_Bag_10
 ## AddonCompartmentFunc: BorderWatch_OnAddonCompartmentClick
