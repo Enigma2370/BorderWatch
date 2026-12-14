@@ -282,7 +282,7 @@ run("Recruitment and Promotions live on the Officers tab (old names still work)"
   check(rp.myRank._shown == false, "officers see My Rank")
 end)
 run("Main tabs: order and names", function()
-  local want = { "Home", "Roster", "Events", "Professions", "Bank", "Officers" }
+  local want = { "Home", "Roster", "Events", "Crafting", "Bank", "Officers" }
   local f = BW.UI.frame
   for i, key in ipairs({ "home", "roster", "events", "prof", "bank", "officers" }) do
     check(f.tabs[key]._text == want[i], key .. " = " .. tostring(f.tabs[key]._text))
@@ -708,15 +708,23 @@ run("Promotions: no RP event or 'willing to moderate' items to tick off", functi
   end
 end)
 
-run("Options: bank view setting, unlock button, Officers hidden for members", function()
+run("Options + Bank: no bank alts or List view, tab banner, unlock button, Officers hidden for members", function()
   BW.UI:ShowPage("settings"); local p = BW.UI._pages.settings; p:Refresh()
-  check(BW.UI._pages.bank.view == nil or rawget(BW.UI._pages.bank, "view") == nil, "List view button still on the Bank tab")
   C_Item = C_Item or {}
   for _, k in ipairs({ "GetItemNameByID", "GetItemIconByID", "GetItemQualityByID", "RequestLoadItemDataByID", "GetItemQualityColor" }) do C_Item[k] = C_Item[k] or function() return nil end end
-  BW.db.bankListView = nil; p:Refresh(); check(p.bankView._text == "Vault view")
-  p.bankView:Click(); check(BW.db.bankListView == true and p.bankView._text == "List view", "bank view toggle")
-  BW.UI:ShowPage("bank"); check(BW.UI._pages.bank.list.scroll._shown, "Bank tab didn't switch to the list")
-  BW.db.bankListView = nil; BW.UI:ShowPage("settings")
+  check(rawget(p, "bankView") == nil, "Guild bank view option still in Options")
+  local bp = BW.UI._pages.bank
+  check(rawget(bp, "view") == nil and rawget(bp, "list") == nil, "List view still on the Bank tab")
+  check(BW.Bank.IsBankAlt == nil and BW.Bank.ScanCharacter == nil, "bank alt code still there")
+  check(BW:GuildDB().bank == nil, "bank alt data kept")
+  -- tabs as icon buttons with the name in a banner
+  local v = BW.Bank:Vault()
+  v.tabs = { [1] = { t = time(), name = "Raid Mats", icon = 133784, items = { [2589] = 5 }, slots = { [1] = { 2589, 5 } } } }
+  v.numTabs = 1
+  BW.UI:ShowPage("bank")
+  check(bp.vault.title.text._text == "Raid Mats", "tab name banner: " .. tostring(bp.vault.title.text._text))
+  check(bp.vault.tabs[1]._shown and bp.vault.tabs[1].tabName == "Raid Mats", "tab button")
+  BW.UI:ShowPage("settings")
   check(p.unlock._text == "Unlock position")
   p.unlock:Click(); check(BW.Notify:Settings().unlocked and p.unlock._text == "Lock position", "unlock button")
   p.unlock:Click(); check(not BW.Notify:Settings().unlocked)

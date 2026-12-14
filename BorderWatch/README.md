@@ -9,8 +9,8 @@ A small guild addon for WoW Forever.
   - **Information**: what each kind of guild event is (Patrol Night, Raid Night, Ring of Honor, Camp Social and the promotion events to start with): type, length, usual location, requirements and a description. Officers create, edit and order them (Move up / Move down), and **Schedule** an event from one, then fill in that night's details.
   - **Upcoming**: click an event for when and where it is, who's hosting, the details for that night and what kind of event it is, and who's coming. Sign up with **Going**, **Maybe** or **Can't go**; you get a reminder 15 minutes before events you signed up for. Guild calendar events are listed too. Officers schedule events, edit or cancel them, and **Log attendance** from the Going list (it counts toward promotions).
   - **Attendance** (officers): logged attendance, and logging from the in-game calendar.
-- **Professions**: grouped by profession, with the highest skill listed first. Click a header to fold it. Opening a profession window shares your recipes. Search a recipe name, or a profession name, to see who can craft it. **Recipes** lists everything a member knows, and **Open** shows their actual profession window, the same as clicking their profession link in chat.
-- **Bank**: a copy of the real guild vault, with the same tabs and the same 98-slot grid. It updates whenever anyone with the addon opens the vault. Search fades out non-matching slots. Click an item to request it, or shift-click to link it. List view gives a searchable list that also covers bank alts.
+- **Crafting**: guild professions, grouped by profession, with the highest skill listed first. Click a header to fold it. Opening a profession window shares your recipes. Search a recipe name, or a profession name, to see who can craft it. **Recipes** lists everything a member knows, and **Open** shows their actual profession window, the same as clicking their profession link in chat.
+- **Bank**: a copy of the real guild vault, laid out like Blizzard's guild bank: tab buttons along the top (hover for the name), the tab's name in a banner, and the same 98-slot grid. It updates whenever anyone with the addon opens the vault. Search fades out non-matching slots. Click an item to request it, or shift-click to link it.
   - **Requests**: click an item in the vault, or use + New request in the requests window. Officers open **Requests** to mark requests done or denied. Members open **My requests** to see or cancel their own.
 - **Officers** (officers only): everything for running the guild.
   - **Recruitment**, in two parts:
@@ -31,7 +31,6 @@ Click the **Options** button in the title bar, or type `/bbw options`. Everythin
 - **Appearance**: theme (Blizzard or Dark; reload your UI after switching), window scale with the -/+ buttons, and whether Border Watch opens beside the guild window (J) and closes with it.
 - **Sync**: **Sync now** (once every 2 minutes; automatic syncing is not limited), **Ping guild** to see who has Border Watch.
 - **Notifications**: size, **Unlock position** (shows the anchor so you can drag notifications into place; press again to lock), test, reset position.
-- **Guild bank**: whether the Bank tab shows the vault (tabs and grid) or a searchable list.
 - **Officers** (officers only): bank request popup, recruitment reminders, and a backup "ranks 0 to N count as officers" setting.
 - **Help and troubleshooting**: replay the tour, sync status, calendar check, last bank scan, reset profession data.
 

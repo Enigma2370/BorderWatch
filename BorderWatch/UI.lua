@@ -612,8 +612,9 @@ local function OpenRequest(itemID)
 end
 
 ---------------------------------------------------------------------------
--- Guild Bank page: a copy of the real vault (tabs + 98-slot grid), plus a
--- searchable list view that also covers bank alts.
+-- Bank page: a copy of the real guild vault, laid out like Blizzard's guild
+-- bank: square tab buttons (kept along the top), the tab's name in a
+-- banner above the grid, and the 98-slot grid in 7 columns of 2.
 ---------------------------------------------------------------------------
 local SLOT, GAP, GROUP_GAP = 44, 3, 8 -- SLOT is the starting size; LayoutGrid fits it to the window
 
@@ -670,13 +671,25 @@ local function SlotButton(parent)
     return b
 end
 
+local TAB_SIZE = 36
 local function TabButton(parent)
-    local b = CreateFrame("Button", nil, parent, "BackdropTemplate")
-    b:SetSize(30, 30)
-    BW.Theme:Panel(b, 0.6)
-    b.icon = b:CreateTexture(nil, "ARTWORK")
-    b.icon:SetPoint("TOPLEFT", 3, -3)
-    b.icon:SetPoint("BOTTOMRIGHT", -3, 3)
+    local b = CreateFrame("Button", nil, parent)
+    b:SetSize(TAB_SIZE, TAB_SIZE - 2)
+    b.icon = b:CreateTexture(nil, "BORDER")
+    b.icon:SetAllPoints()
+    if BW.Theme:IsDark() then
+        local bd = CreateFrame("Frame", nil, b, "BackdropTemplate")
+        bd:SetPoint("TOPLEFT", -1, 1)
+        bd:SetPoint("BOTTOMRIGHT", 1, -1)
+        bd:SetBackdrop({ edgeFile = "Interface\\Buttons\\WHITE8x8", edgeSize = 1 })
+        bd:SetBackdropBorderColor(0, 0, 0, 1)
+    else
+        -- Blizzard's guild bank tab: the icon in a quick-slot frame
+        local frame = b:CreateTexture(nil, "ARTWORK")
+        frame:SetTexture("Interface\\Buttons\\UI-Quickslot2")
+        frame:SetSize(TAB_SIZE * 60 / 36, TAB_SIZE * 60 / 36)
+        frame:SetPoint("CENTER", 0, -1)
+    end
     b.sel = b:CreateTexture(nil, "OVERLAY")
     b.sel:SetTexture("Interface\\Buttons\\CheckButtonHilight")
     b.sel:SetBlendMode("ADD")
@@ -685,17 +698,50 @@ local function TabButton(parent)
     hl:SetTexture("Interface\\Buttons\\ButtonHilight-Square")
     hl:SetBlendMode("ADD")
     hl:SetAllPoints()
-    b.label = Label(b, "", "GameFontHighlightSmall")
-    b.label:SetPoint("LEFT", b, "RIGHT", 6, 0)
-    b.label:SetWidth(110)
-    b.label:SetWordWrap(false)
+    b:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
+        GameTooltip:AddLine(self.tabName or "")
+        if self.updated then GameTooltip:AddLine("Updated " .. BW.Ago(self.updated), 0.7, 0.7, 0.7) end
+        GameTooltip:Show()
+    end)
+    b:SetScript("OnLeave", GameTooltip_Hide)
     return b
+end
+
+-- The tab name banner (Blizzard's UI-TabNameBorder: left cap, middle, right cap).
+local function TitleBanner(parent)
+    local t = CreateFrame("Frame", nil, parent)
+    t:SetHeight(18)
+    local tex = "Interface\\GuildBankFrame\\UI-TabNameBorder"
+    t.mid = t:CreateTexture(nil, "BACKGROUND")
+    t.mid:SetTexture(tex)
+    t.mid:SetTexCoord(0.0625, 0.546875, 0, 0.5625)
+    t.mid:SetPoint("TOPLEFT", 8, 0)
+    t.mid:SetPoint("BOTTOMRIGHT", -8, 0)
+    t.left = t:CreateTexture(nil, "BACKGROUND")
+    t.left:SetTexture(tex)
+    t.left:SetTexCoord(0, 0.0625, 0, 0.5625)
+    t.left:SetSize(8, 18)
+    t.left:SetPoint("RIGHT", t.mid, "LEFT")
+    t.right = t:CreateTexture(nil, "BACKGROUND")
+    t.right:SetTexture(tex)
+    t.right:SetTexCoord(0.546875, 0.609375, 0, 0.5625)
+    t.right:SetSize(8, 18)
+    t.right:SetPoint("LEFT", t.mid, "RIGHT")
+    t.text = Label(t, "", "GameFontNormal")
+    t.text:SetPoint("CENTER", 0, 1)
+    function t:SetTitle(s)
+        self.text:SetText(s or "")
+        self:SetWidth(math.max(60, (self.text:GetStringWidth() or 60) + 30))
+    end
+    if BW.Theme:IsDark() then
+        for _, x in ipairs({ t.mid, t.left, t.right }) do x:Hide() end
+    end
+    return t
 end
 
 local function BuildBank(page)
     local query, current = "", nil
-    -- Vault view or List view: chosen under Options > Guild bank
-    local function ListView() return BW.db.bankListView == true end
 
     page.search = SearchBox(page, function(t) query = t:lower(); page:Refresh() end)
     page.search:SetPoint("TOPLEFT", 6, -2)
@@ -712,13 +758,25 @@ local function BuildBank(page)
     vault:SetPoint("TOPLEFT", 0, -30)
     vault:SetPoint("BOTTOMRIGHT")
     page.vault = vault
+    vault.title = TitleBanner(vault)
+    vault.title:SetPoint("TOP", vault, "TOP", 0, -44)
     vault.age = Label(vault, "", "GameFontDisableSmall")
-    vault.age:SetPoint("TOPRIGHT", -4, -10)
+    vault.age:SetPoint("TOPRIGHT", -4, -46)
     vault.age:SetJustifyH("RIGHT")
 
     local grid = CreateFrame("Frame", nil, vault, "BackdropTemplate")
     BW.Theme:Panel(grid, 0.5)
-    grid:SetPoint("TOP", vault, "TOP", 0, -38)
+    grid:SetPoint("TOP", vault, "TOP", 0, -66)
+    -- Blizzard's slot-column backgrounds, one per pair of columns
+    grid.cols = {}
+    if not BW.Theme:IsDark() then
+        for i = 1, 7 do
+            local bg = grid:CreateTexture(nil, "BORDER")
+            bg:SetTexture("Interface\\GuildBankFrame\\UI-GuildBankFrame-Slots")
+            bg:SetTexCoord(0, 0.78125, 0, 0.607421875)
+            grid.cols[i] = bg
+        end
+    end
     grid.slots, grid.pos = {}, {}
     for c = 1, 14 do
         for r = 1, 7 do
@@ -736,7 +794,7 @@ local function BuildBank(page)
     local function LayoutGrid()
         local w, h = vault:GetWidth() or 0, vault:GetHeight() or 0
         local byW = (w - 14 - 6 * GROUP_GAP) / 14 - GAP
-        local byH = (h - 38 - 70 - 14) / 7 - GAP -- room for tabs above and gold below
+        local byH = (h - 66 - 40 - 14) / 7 - GAP -- room for tabs and the title above, gold below
         local slot = math.floor(math.max(30, math.min(64, byW, byH)))
         if slot == lastSlot then return end
         lastSlot = slot
@@ -749,13 +807,22 @@ local function BuildBank(page)
             b:ClearAllPoints()
             b:SetPoint("TOPLEFT", 8 + (c - 1) * (slot + GAP) + math.floor((c - 1) / 2) * GROUP_GAP, -8 - (r - 1) * (slot + GAP))
         end
+        for i, bg in ipairs(grid.cols) do
+            local x = 8 + (i - 1) * 2 * (slot + GAP) + (i - 1) * GROUP_GAP
+            bg:ClearAllPoints()
+            bg:SetPoint("TOPLEFT", x - 4, -4)
+            bg:SetSize(2 * slot + GAP + 8, 7 * (slot + GAP) + 4)
+        end
     end
     vault:SetScript("OnSizeChanged", LayoutGrid)
 
+    -- tab buttons, in a row along the top (centred over the grid)
+    vault.tabRow = CreateFrame("Frame", nil, vault)
+    vault.tabRow:SetSize(1, TAB_SIZE)
+    vault.tabRow:SetPoint("TOP", vault, "TOP", 0, -2)
     vault.tabs = {}
     for i = 1, 8 do
-        local t = TabButton(vault)
-        t:SetPoint("TOPLEFT", vault, "TOPLEFT", 4, -2) -- spread out in RefreshVault
+        local t = TabButton(vault.tabRow)
         t:SetScript("OnClick", function() current = i; page:Refresh() end)
         vault.tabs[i] = t
     end
@@ -764,14 +831,6 @@ local function BuildBank(page)
     vault.gold:SetPoint("TOPLEFT", grid, "BOTTOMLEFT", 4, -10)
     vault.hint = Label(vault, "Click an item to request it. Shift-click to link it in chat.", "GameFontDisableSmall")
     vault.hint:SetPoint("TOPRIGHT", grid, "BOTTOMRIGHT", -4, -12)
-    vault.alts = Label(vault, "", "GameFontDisableSmall")
-    vault.alts:SetPoint("TOPLEFT", vault.gold, "BOTTOMLEFT", 0, -10)
-    vault.alts:SetPoint("RIGHT", -6, 0)
-
-    -- list view
-    page.list = MakeList(page, 24)
-    page.list.scroll:SetPoint("TOPLEFT", 0, -30)
-    page.list.scroll:SetPoint("BOTTOMRIGHT", -26, 0)
 
     local function RefreshVault(v)
         local numTabs = math.max(v and v.numTabs or 0, 0)
@@ -780,23 +839,24 @@ local function BuildBank(page)
             current = nil
             for n = 1, numTabs do if v.tabs[n] then current = n; break end end
         end
-        -- tabs in a row above the grid, sharing the width left of "updated"
         LayoutGrid()
-        local cell = math.floor(((vault:GetWidth() or 760) - 160) / math.max(1, numTabs))
-        cell = math.max(70, math.min(170, cell))
+        local step = TAB_SIZE + 10
+        vault.tabRow:SetWidth(math.max(1, numTabs * step - 10))
         for i, t in ipairs(vault.tabs) do
             local tab = v and v.tabs[i]
             t:SetShown(i <= numTabs)
             t:ClearAllPoints()
-            t:SetPoint("TOPLEFT", vault, "TOPLEFT", 4 + (i - 1) * cell, -2)
-            t.label:SetWidth(cell - 42)
+            t:SetPoint("TOPLEFT", vault.tabRow, "TOPLEFT", (i - 1) * step, 0)
             t.icon:SetTexture(tab and tab.icon or 134400)
             t.icon:SetDesaturated(tab == nil)
-            t.label:SetText(tab and tab.name or "|cff888888(nobody can see it)|r")
+            t.tabName = tab and tab.name or ("Tab " .. i .. " |cff888888(nobody can see it)|r")
+            t.updated = tab and tab.t
             t.sel:SetShown(i == current)
         end
 
         local tab = current and v.tabs[current]
+        vault.title:SetTitle(tab and tab.name or "")
+        vault.title:SetShown(tab ~= nil)
         vault.age:SetText(tab and ("updated " .. BW.Ago(tab.t)) or "")
         -- older versions only sent totals, so lay those out in order
         local slots = tab and tab.slots
@@ -831,33 +891,10 @@ local function BuildBank(page)
             or "")
         vault.gold:SetText("Guild gold: " .. BW.Money(v and v.gold.value or 0) ..
             "  |cff888888(" .. BW.Ago(v and v.gold.t) .. ")|r")
-
-        local g = BW:GuildDB()
-        local alts = {}
-        for owner, e in pairs(g and g.bank or {}) do
-            alts[#alts + 1] = (e.label or BW:Short(owner)) .. " (" .. BW.Money(e.gold or 0) .. ")"
-        end
-        vault.alts:SetText(#alts > 0 and ("Bank alts: " .. table.concat(alts, ", ") .. "  - see List view") or "")
-    end
-
-    local function RefreshList()
-        local rows = B:Search(query)
-        local data = {}
-        for _, row in ipairs(rows) do
-            data[#data + 1] = {
-                icon = C_Item.GetItemIconByID(row.id),
-                text = row.name .. "  |cffffd100x" .. row.total .. "|r   |cff888888" .. table.concat(row.holders, ", ") .. "|r",
-                buttons = { { label = "Request", onClick = function() OpenRequest(row.id) end } },
-                onClick = function() if IsShiftKeyDown() then InsertLink(B.ItemLink(row.id)) end end,
-                tooltip = function(tt) tt:SetItemByID(row.id) end,
-            }
-        end
-        page.list:SetData(data)
     end
 
     function page:Refresh()
         local v = B:Vault()
-        local listView = ListView()
         -- officers see every open request; members see their own
         local officer, me, open = B:CanHandle(), BW:Me(), 0
         for _, r in ipairs(B:Requests(false)) do
@@ -867,9 +904,7 @@ local function BuildBank(page)
         self.reqBtn:SetText(open > 0 and string.format("%s |cffffd100(%d open)|r", label, open) or label)
         self.info:SetText("You last scanned the vault " .. BW.Ago(v and v.lastLocalScan) ..
             ". Not updating? Options > Troubleshooting > Last bank scan.")
-        vault:SetShown(not listView)
-        self.list.scroll:SetShown(listView)
-        if listView then RefreshList() else RefreshVault(v) end
+        RefreshVault(v)
         -- nothing to show yet: ask the guild for the vault (once a minute at most)
         if self:IsVisible() and B:VaultIsBlank() then B:RequestVault() end
     end
@@ -2225,24 +2260,12 @@ local function BuildSettings(page)
     reset:SetScript("OnClick", function() BW.Notify:ResetPosition() end)
 
     ---------------- right column
-    Section(page, "Guild bank", R2, -4)
-    local bankLabel = Label(page, "Bank tab shows:", "GameFontHighlightSmall")
-    bankLabel:SetPoint("TOPLEFT", R2, -32)
-    page.bankView = T:Button(page, "", 110, 22)
-    page.bankView:SetPoint("LEFT", bankLabel, "RIGHT", 10, 0)
-    page.bankView:SetScript("OnClick", function()
-        BW.db.bankListView = (not BW.db.bankListView) or nil
-        page:Refresh()
-    end)
-    page.bankHint = Label(page, "", "GameFontDisableSmall")
-    page.bankHint:SetPoint("LEFT", page.bankView, "RIGHT", 8, 0)
-
-    page.officerHead = Section(page, "Officers", R2, -62)
+    page.officerHead = Section(page, "Officers", R2, -4)
     page.officerTicks = {}
-    page.officerTicks[1] = Tick(page, "Open bank requests automatically at the bank", R2, -84,
+    page.officerTicks[1] = Tick(page, "Open bank requests automatically at the bank", R2, -26,
         function() return BW.db.autoRequests ~= false end, function(v) BW.db.autoRequests = v end)
     local rs = BW.db.recruit
-    page.officerTicks[2] = Tick(page, "Recruitment reminders every", R2, -110,
+    page.officerTicks[2] = Tick(page, "Recruitment reminders every", R2, -52,
         function() return rs.remind end, function(v) rs.remind = v end)
     page.interval = CreateFrame("EditBox", nil, page, "InputBoxTemplate")
     page.interval:SetSize(34, 18)
@@ -2258,7 +2281,7 @@ local function BuildSettings(page)
     page.intervalMin:SetPoint("LEFT", page.interval, "RIGHT", 6, 0)
     -- backup for guilds whose rank names don't match Ranks.lua
     page.rankLabel = Label(page, "Also count ranks 0 to", "GameFontHighlightSmall")
-    page.rankLabel:SetPoint("TOPLEFT", R2 + 2, -142)
+    page.rankLabel:SetPoint("TOPLEFT", R2 + 2, -84)
     page.rankBox = CreateFrame("EditBox", nil, page, "InputBoxTemplate")
     page.rankBox:SetSize(26, 18)
     page.rankBox:SetAutoFocus(false)
@@ -2277,9 +2300,9 @@ local function BuildSettings(page)
         page.rankLabel, page.rankBox, page.rankTail }
 
     -- Help and Troubleshooting move up when the Officers section is hidden
-    page.helpHead = Section(page, "Help", R2, -174)
+    page.helpHead = Section(page, "Help", R2, -116)
     local tour = T:Button(page, "Take the tour", 130, 22)
-    tour:SetPoint("TOPLEFT", R2, -196)
+    tour:SetPoint("TOPLEFT", R2, -138)
     page.tour = tour
     tour:SetScript("OnClick", function() BW.Onboarding:Start() end)
     local cmds = Label(page, "|cffffd100/bbw|r  open or close Border Watch\n|cffffd100/bbw options|r  open this page\n|cffffd100/bbw help|r  list all commands", "GameFontHighlightSmall")
@@ -2287,21 +2310,21 @@ local function BuildSettings(page)
     cmds:SetJustifyH("LEFT")
     cmds:SetSpacing(2)
 
-    page.troubleHead = Section(page, "Troubleshooting", R2, -278)
+    page.troubleHead = Section(page, "Troubleshooting", R2, -220)
     local function Small(text, w, onClick, anchor, dx, y)
         local b = T:Button(page, text, w, 22)
         if anchor then b:SetPoint("LEFT", anchor, "RIGHT", dx or 6, 0) else b:SetPoint("TOPLEFT", R2, y) end
         b:SetScript("OnClick", onClick)
         return b
     end
-    local status = Small("Sync status", 110, function() BW:PrintStatus() end, nil, nil, -302)
+    local status = Small("Sync status", 110, function() BW:PrintStatus() end, nil, nil, -244)
     local cal = Small("Check calendar", 116, function() BW.Calendar:PrintStatus() end, status)
     Small("Last bank scan", 110, function() BW.Bank:PrintVaultLog() end, cal)
-    local resetProfs = Small("Reset profession data", 170, function() StaticPopup_Show("BORDERWATCH_RESETPROFS") end, nil, nil, -332)
+    local resetProfs = Small("Reset profession data", 170, function() StaticPopup_Show("BORDERWATCH_RESETPROFS") end, nil, nil, -274)
     function page:PlaceLower(up)
         local function At(w, y) w:ClearAllPoints(); w:SetPoint("TOPLEFT", R2, y + up) end
-        At(self.helpHead, -174); At(self.tour, -196)
-        At(self.troubleHead, -278); At(status, -302); At(resetProfs, -332)
+        At(self.helpHead, -116); At(self.tour, -138)
+        At(self.troubleHead, -220); At(status, -244); At(resetProfs, -274)
     end
 
     function page:Refresh()
@@ -2315,9 +2338,6 @@ local function BuildSettings(page)
         for _, w in ipairs(self.officerParts) do w:SetShown(officer) end
         self:PlaceLower(officer and 0 or 112)
         self.unlock:SetText(BW.Notify:Settings().unlocked and "Lock position" or "Unlock position")
-        local list = BW.db.bankListView == true
-        self.bankView:SetText(list and "List view" or "Vault view")
-        self.bankHint:SetText(list and "searchable list, with bank alts" or "the vault's tabs and grid")
         if not self.interval:HasFocus() then self.interval:SetText(tostring(rs.interval or 20)) end
         if not self.rankBox:HasFocus() then self.rankBox:SetText(tostring(BW.db.officerRank or 2)) end
 
@@ -2353,7 +2373,7 @@ local TABS = {
     { key = "home",     label = "Home",        build = BuildHome },
     { key = "roster",   label = "Roster",      build = function(page) BW.Roster:BuildPage(page) end },
     { key = "events",   label = "Events",      build = function(page) BW.EventsUI:BuildPage(page) end },
-    { key = "prof",     label = "Professions", build = BuildProfessions },
+    { key = "prof",     label = "Crafting",    build = BuildProfessions },
     { key = "bank",     label = "Bank",        build = BuildBank },
     { key = "officers", label = "Officers",    build = function(page) BW.OfficerUI:BuildPage(page) end, officer = true },
 }

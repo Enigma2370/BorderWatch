@@ -121,7 +121,7 @@ local STEPS = {
         page = "events", sub = "upcoming", tab = "events",
     },
     {
-        title = "Professions",
+        title = "Crafting",
         text = "\"Who can make it?\" Search a recipe or a profession, or click a profession icon to list the guildmates who have it. The online ones are shown first.\n\n"
             .. "Open each of your own profession windows once so Border Watch can share your recipes with the guild. "
             .. "The " .. GOLD .. "Cooldowns|r button shows who's ready to transmute, make Mooncloth and so on.",

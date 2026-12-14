@@ -3,6 +3,20 @@ Guild addon for <Barrens Border Watch> on WoW Forever.
 Newest version first.
 
 ==========================================================================
+v0.9.22
+==========================================================================
+- Bank: bank alts are gone entirely (the bank alt setting, sharing bank
+  alts' bags and gold, and their saved data). The vault is what the Bank
+  tab shows.
+- Bank: the List view is gone; the grid is the only view. The Guild bank
+  section is gone from Options with it.
+- Bank: looks more like Blizzard's guild bank. The tabs are square icon
+  buttons in quick-slot frames (still along the top; hover for the name),
+  the selected tab's name sits in Blizzard's name banner above the grid,
+  and each pair of columns has the guild bank's slot background.
+- Professions is now called Crafting.
+
+==========================================================================
 v0.9.21
 ==========================================================================
 - Options overhaul:

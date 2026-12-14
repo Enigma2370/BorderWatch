@@ -1,37 +1,12 @@
--- Border Watch: guild bank tracking (bank alts + the real guild vault, if your
--- guild has one) and item requests.
+-- Border Watch: the guild vault (a synced copy of the real guild bank) and
+-- item requests.
 local _, BW = ...
 local B = BW:NewModule("Bank")
-local VAULT = "#vault"
 
 ---------------------------------------------------------------------------
 -- Encoding
---   Bank snapshot:  owner~time~gold~label~id:count,id:count     (gold "-" = removed)
 --   Request:        id~itemID~qty~note~by~created~status~updated~handler
 ---------------------------------------------------------------------------
-function B.EncodeSnapshot(owner, e)
-    if not e then return owner .. "~" .. BW.ToB36(time()) .. "~-~~" end
-    local ids = {}
-    for id in pairs(e.items) do ids[#ids + 1] = id end
-    table.sort(ids)
-    local out = {}
-    for i, id in ipairs(ids) do out[i] = BW.ToB36(id) .. ":" .. BW.ToB36(e.items[id]) end
-    return table.concat({ owner, BW.ToB36(e.t), BW.ToB36(e.gold or 0), BW.Clean(e.label, 40), table.concat(out, ",") }, "~")
-end
-
-function B.DecodeSnapshot(data)
-    local f = BW.Split(data, "~")
-    local owner, t = f[1], BW.FromB36(f[2])
-    if not owner or owner == "" or not t then return nil end
-    if f[3] == "-" then return owner, t, nil end
-    local items = {}
-    for id, c in (f[5] or ""):gmatch("(%w+):(%w+)") do
-        id, c = BW.FromB36(id), BW.FromB36(c)
-        if id and c then items[id] = c end
-    end
-    return owner, t, { t = t, gold = BW.FromB36(f[3]) or 0, label = f[4] or owner, items = items }
-end
-
 local REQ_FIELDS = { "id", "item", "qty", "note", "by", "t", "status", "u", "handler" }
 function B.EncodeRequest(r)
     return table.concat({ r.id, BW.ToB36(r.item), r.qty, BW.Clean(r.note, 80), r.by,
@@ -50,100 +25,6 @@ function B.DecodeRequest(data)
 end
 
 ---------------------------------------------------------------------------
--- Bank alt setup
----------------------------------------------------------------------------
-function B:IsBankAlt()
-    return BW:CharDB().isBank == true
-end
-
-function B:SetBankAlt(on)
-    BW:CharDB().isBank = on or nil
-    local g = BW:GuildDB()
-    if on then
-        BW:Print("This character is now a guild bank alt. Open your bank once so its contents get recorded.")
-        self:ScanCharacter()
-    else
-        BW:Print("This character is no longer a guild bank alt.")
-        if g then g.bank[BW:Me()] = nil end
-        BW.Comm:Send("B", B.EncodeSnapshot(BW:Me(), nil))
-    end
-    BW:Fire("BANK_CHANGED")
-end
-
----------------------------------------------------------------------------
--- Scanning
----------------------------------------------------------------------------
-local function BagIDs(bank)
-    local ids, seen = {}, {}
-    local function add(b)
-        if type(b) == "number" and not seen[b] then
-            seen[b] = true
-            ids[#ids + 1] = b
-        end
-    end
-    local E = Enum and Enum.BagIndex
-    local numBags = NUM_BAG_SLOTS or 4
-    if bank then
-        add(BANK_CONTAINER or -1)
-        if E then
-            for k, v in pairs(E) do
-                if k:find("^Bank") or k:find("^CharacterBank") or k == "Reagentbank" then add(v) end
-            end
-        end
-        if #ids <= 1 then
-            for b = numBags + 1, numBags + (NUM_BANKBAGSLOTS or 7) do add(b) end
-        end
-    else
-        for b = 0, numBags do add(b) end
-        if E and E.ReagentBag then add(E.ReagentBag) end
-    end
-    return ids
-end
-
-local function AddBags(items, bagList)
-    local slots = 0
-    for _, bag in ipairs(bagList) do
-        local n = C_Container.GetContainerNumSlots(bag) or 0
-        slots = slots + n
-        for slot = 1, n do
-            local info = C_Container.GetContainerItemInfo(bag, slot)
-            if info and info.itemID then
-                items[info.itemID] = (items[info.itemID] or 0) + (info.stackCount or 1)
-            end
-        end
-    end
-    return slots
-end
-
-local bankOpen = false
-
-function B:ScanCharacter()
-    if not self:IsBankAlt() then return end
-    local g = BW:GuildDB()
-    if not g then return end
-    local char = BW:CharDB()
-    if bankOpen then
-        local bank = {}
-        -- if the bank already closed we'd read 0 slots; keep the last good scan
-        if AddBags(bank, BagIDs(true)) > 0 then char.bankItems = bank end
-    end
-    local items = {}
-    AddBags(items, BagIDs(false))
-    for id, c in pairs(char.bankItems or {}) do items[id] = (items[id] or 0) + c end
-
-    local me = BW:Me()
-    local entry = { t = time(), gold = GetMoney(), items = items, label = BW:Short(me) }
-    local old = g.bank[me]
-    local sig = B.EncodeSnapshot(me, entry):gsub("^[^~]*~[^~]*~", "")
-    local oldSig = old and B.EncodeSnapshot(me, old):gsub("^[^~]*~[^~]*~", "")
-    if sig ~= oldSig then
-        g.bank[me] = entry
-        BW:Fire("BANK_CHANGED")
-        BW:Debounce("bankshare", 5, function() BW.Comm:Send("B", B.EncodeSnapshot(me, g.bank[me])) end)
-    end
-end
-
----------------------------------------------------------------------------
 -- The guild vault. Whoever opens it shares every tab they can see, tab by
 -- tab, so between everyone in the guild the whole vault stays up to date.
 --   g.vault = { tabs = { [n] = { t, name, items } }, gold = { t, value }, numTabs }
@@ -154,7 +35,6 @@ end
 function B:Vault()
     local g = BW:GuildDB()
     if not g then return nil end
-    g.bank[VAULT] = nil -- old (v0.1/0.2) whole-vault snapshot
     g.vault = g.vault or { tabs = {}, gold = { t = 0, value = 0 } }
     return g.vault
 end
@@ -312,26 +192,15 @@ local function OnVaultClose()
     vaultOpen = false
 end
 
-local function OnBankOpen()
-    bankOpen = true
-    BW:Debounce("bankscan", 1, function() B:ScanCharacter() end)
-end
-
-local function OnBankClose()
-    bankOpen = false
-end
-
 local PIT = Enum and Enum.PlayerInteractionType
 BW:On("PLAYER_INTERACTION_MANAGER_FRAME_SHOW", function(kind)
     if not PIT then return end
-    if kind == PIT.Banker then OnBankOpen() elseif kind == PIT.GuildBanker then OnVaultOpen("vault opened") end
+    if kind == PIT.GuildBanker then OnVaultOpen("vault opened") end
 end)
 BW:On("PLAYER_INTERACTION_MANAGER_FRAME_HIDE", function(kind)
     if not PIT then return end
-    if kind == PIT.Banker then OnBankClose() elseif kind == PIT.GuildBanker then OnVaultClose() end
+    if kind == PIT.GuildBanker then OnVaultClose() end
 end)
-BW:On("BANKFRAME_OPENED", OnBankOpen)
-BW:On("BANKFRAME_CLOSED", OnBankClose)
 BW:On("GUILDBANKFRAME_OPENED", function() OnVaultOpen("vault opened (old event)") end)
 BW:On("GUILDBANKFRAME_CLOSED", OnVaultClose)
 -- These only fire when vault data arrives from the server, i.e. while someone
@@ -360,38 +229,8 @@ HookVaultFrame()
 function B:PrintVaultLog()
     for _, line in ipairs(self.vaultLog) do BW:Print(line) end
 end
-BW:On("BAG_UPDATE_DELAYED", function()
-    if bankOpen then -- scan quickly so we catch deposits before the bank closes
-        BW:Debounce("bankscanfast", 0.5, function() B:ScanCharacter() end)
-    else
-        BW:Debounce("bankscan", 3, function() B:ScanCharacter() end)
-    end
-end)
-BW:On("PLAYER_MONEY", function()
-    BW:Debounce("bankscan", 3, function() B:ScanCharacter() end)
-end)
 BW:On("GET_ITEM_INFO_RECEIVED", function()
     BW:Debounce("iteminfo", 0.5, function() BW:Fire("BANK_CHANGED") end)
-end)
-
----------------------------------------------------------------------------
--- Receiving snapshots
----------------------------------------------------------------------------
-BW.Comm:Register("B", function(sender, data)
-    local owner, t, entry = B.DecodeSnapshot(data)
-    owner = BW:NormalizeName(owner)
-    if not owner or owner == BW:Me() then return end
-    BW:SawData("B", owner, t)
-    local g = BW:GuildDB()
-    if not g then return end
-    local old = g.bank[owner]
-    if old and t <= (old.t or 0) then return end
-    if entry then
-        g.bank[owner] = entry
-    elseif sender == owner then -- only the bank alt itself can retire itself
-        g.bank[owner] = nil
-    end
-    BW:Fire("BANK_CHANGED")
 end)
 
 local function OnTab(n, tab)
@@ -493,14 +332,6 @@ end)
 function B:OnShare(requester, force)
     local g = BW:GuildDB()
     if not g then return end
-    local me = BW:Me()
-    for owner, e in pairs(g.bank) do
-        if owner == me then
-            BW.Comm:Send("B", B.EncodeSnapshot(owner, e))
-        elseif requester and not BW:IsOnline(owner) then
-            BW:ScheduleRelay("B", owner, e.t, function() BW.Comm:Send("B", B.EncodeSnapshot(owner, e)) end)
-        end
-    end
     local v = self:Vault()
     if requester and v then
         for n, tab in pairs(v.tabs) do
@@ -556,7 +387,6 @@ function B:OnLogin()
             if (r.status ~= "open" and age > 14 * 86400) or age > 30 * 86400 then g.requests[id] = nil end
         end
     end
-    C_Timer.After(8, function() B:ScanCharacter() end)
 end
 
 ---------------------------------------------------------------------------
@@ -574,48 +404,6 @@ end
 function B.ItemLink(id)
     local _, link = C_Item.GetItemInfo(id)
     return link or B.ItemName(id) or ("item #" .. id)
-end
-
-function B:Search(query)
-    local g = BW:GuildDB()
-    local rows, gold = {}, {}
-    if not g then return rows, gold end
-    query = (query or ""):lower()
-    local byItem = {}
-    local sources = {}
-    local v = self:Vault()
-    if v then
-        local tabNums = {}
-        for n in pairs(v.tabs) do tabNums[#tabNums + 1] = n end
-        table.sort(tabNums)
-        for _, n in ipairs(tabNums) do
-            local tab = v.tabs[n]
-            sources[#sources + 1] = { label = tab.name, items = tab.items }
-        end
-        if v.gold.t > 0 then gold[#gold + 1] = { label = "Guild Vault", gold = v.gold.value, t = v.gold.t } end
-    end
-    for owner, e in pairs(g.bank) do
-        gold[#gold + 1] = { label = e.label or BW:Short(owner), gold = e.gold or 0, t = e.t }
-        sources[#sources + 1] = { label = e.label or BW:Short(owner), items = e.items }
-    end
-    for _, e in ipairs(sources) do
-        local owner = e.label
-        for id, count in pairs(e.items) do
-            local name = B.ItemName(id)
-            if query == "" or (name and name:lower():find(query, 1, true)) then
-                local row = byItem[id]
-                if not row then
-                    row = { id = id, name = name or ("Loading item #" .. id .. "..."), total = 0, holders = {} }
-                    byItem[id] = row
-                    rows[#rows + 1] = row
-                end
-                row.total = row.total + count
-                row.holders[#row.holders + 1] = owner .. " x" .. count
-            end
-        end
-    end
-    table.sort(rows, function(a, b) return a.name < b.name end)
-    return rows, gold
 end
 
 function B:OpenCount()
