@@ -600,6 +600,10 @@ function RS:BuildPage(page)
     -- search / filters / actions
     page.search = SearchBox(page, function(t) query = t; page:Refresh() end)
     page.search:SetPoint("TOPLEFT", 6, -28)
+    -- members: their own checklist for the next rank (officers have Officers > Promotions)
+    page.myRank = T:Button(page, "My Rank", 80, 22)
+    page.myRank:SetPoint("LEFT", page.search, "RIGHT", 8, 0)
+    page.myRank:SetScript("OnClick", function() BW.UI:OpenMyRank() end)
     page.offline = CreateFrame("CheckButton", nil, page, "UICheckButtonTemplate")
     page.offline:SetSize(24, 24)
     page.offline:SetPoint("LEFT", page.search, "RIGHT", 10, 0)
@@ -669,6 +673,10 @@ function RS:BuildPage(page)
     page.rows = {}
 
     function page:Refresh()
+        local member = not BW:IsOfficer()
+        self.myRank:SetShown(member)
+        self.offline:ClearAllPoints()
+        self.offline:SetPoint("LEFT", member and self.myRank or self.search, "RIGHT", 10, 0)
         if not IsInGuild() then
             self.count:SetText("Join a guild to see the roster.")
             for _, row in ipairs(self.rows) do row:Hide() end

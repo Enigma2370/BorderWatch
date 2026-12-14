@@ -3,8 +3,9 @@
 --               (Going / Maybe / Can't go). Officers schedule, edit, cancel,
 --               and log attendance from the "Going" list. Guild calendar
 --               events are listed too (read only).
---   Templates:  what each kind of event is (replaces the old Events Info
---               page). Officers keep them and schedule events from them.
+--   Information: event templates: what each kind of event is (replaces the
+--               old Events Info page). Officers keep them, set their order,
+--               and schedule events from them.
 --   Attendance: officers only: logged attendance (counts toward promotions).
 -- Data and syncing live in Events.lua.
 local _, BW = ...
@@ -19,7 +20,7 @@ local function Esc(s) return (tostring(s or ""):gsub("|", "||")) end
 
 local function When(t, tid)
     local tpl = BW.Events:Template(tid)
-    local mins = tpl and tpl.duration or 0
+    local mins = BW.Events.Minutes(tpl) or 0
     local s = date("%a %b %d, %I:%M %p", t)
     if mins > 0 then s = s .. " - " .. date("%I:%M %p", t + mins * 60) end
     return s
@@ -145,15 +146,11 @@ function EU:EditTemplate(t)
     if not tplEditor then
         local f = BW.OfficerUI.Dialog("BorderWatchTemplateEditor", 520, 400, "")
         f.name = Field(f, "Name:", -50, 300, 60)
-        local kl = Label(f, "Type:", "GameFontHighlight")
-        kl:SetPoint("TOPLEFT", 18, -78)
-        f.kind = "Main event"
-        f.kindDD = Lib().Dropdown(f, 160, function() return f.kind end, function(k) f.kind = k; f.kindDD:Refresh() end,
-            function() return E.KINDS end)
-        f.kindDD:SetPoint("LEFT", kl, "RIGHT", 74, 0)
-        f.dur = Field(f, "Length:", -106, 50, 3)
-        f.dur:SetNumeric(true)
-        local dh = Label(f, GREY .. "minutes|r", "GameFontDisableSmall")
+        f.kind = Field(f, "Type:", -78, 160, 30)
+        local kh = Label(f, GREY .. "e.g. Main event, Sub event|r", "GameFontDisableSmall")
+        kh:SetPoint("LEFT", f.kind, "RIGHT", 8, 0)
+        f.dur = Field(f, "Length:", -106, 90, 20)
+        local dh = Label(f, GREY .. "minutes, e.g. 90 or ~90, or ~2 hours|r", "GameFontDisableSmall")
         dh:SetPoint("LEFT", f.dur, "RIGHT", 8, 0)
         f.loc = Field(f, "Location:", -134, 300, 80)
         f.notes = Field(f, "Requirements:", -162, 300, 120)
@@ -170,15 +167,14 @@ function EU:EditTemplate(t)
     local f = tplEditor
     f.title:SetText(t and "Edit event template" or "New event template")
     f.name:SetText(t and t.name or "")
-    f.kind = t and t.kind or "Main event"
-    f.kindDD:Refresh()
-    f.dur:SetText(tostring(t and t.duration or 60))
+    f.kind:SetText(t and t.kind or "Main event")
+    f.dur:SetText(t and t.length or "60")
     f.loc:SetText(t and t.location or "")
     f.notes:SetText(t and t.notes or "")
     f.about.eb:SetText(t and t.about or "")
     f.save:SetScript("OnClick", function()
-        local rec = E:SaveTemplate({ id = t and t.id, name = f.name:GetText(), kind = f.kind,
-            duration = tonumber(f.dur:GetText()) or 0, location = f.loc:GetText(), notes = f.notes:GetText(),
+        local rec = E:SaveTemplate({ id = t and t.id, name = f.name:GetText(), kind = f.kind:GetText(),
+            length = f.dur:GetText(), location = f.loc:GetText(), notes = f.notes:GetText(),
             about = f.about.eb:GetText() })
         if rec then f:Hide(); EU.selectedTemplate = rec.id; BW.UI:Refresh() end
     end)
@@ -239,7 +235,7 @@ local function Split(view, top)
     d.body:SetWordWrap(true)
     if d.body.SetMaxLines then d.body:SetMaxLines(9) end
     d.btns = {}
-    for i = 1, 4 do
+    for i = 1, 6 do
         local b = BW.Theme:Button(d, "", 96, 22)
         if i == 1 then b:SetPoint("BOTTOMLEFT", 10, 10) else b:SetPoint("LEFT", d.btns[i - 1], "RIGHT", 6, 0) end
         d.btns[i] = b
@@ -321,7 +317,7 @@ local function BuildUpcoming(view)
             }
         end
         if #rows == 0 then
-            rows[1] = { text = GREY .. (officer and "Nothing scheduled. Use + Schedule event, or Schedule on a template." or "Nothing scheduled yet.") .. "|r" }
+            rows[1] = { text = GREY .. (officer and "Nothing scheduled. Use + Schedule event, or Schedule under Information." or "Nothing scheduled yet.") .. "|r" }
         end
         -- mark the selected one
         local sel
@@ -357,7 +353,7 @@ local function BuildUpcoming(view)
         local parts = {}
         if e.location ~= "" then parts[#parts + 1] = GOLD .. "Where|r " .. Esc(e.location) end
         if e.host ~= "" then parts[#parts + 1] = GOLD .. "Host|r " .. Esc(e.host) end
-        if tpl and tpl.notes ~= "" then parts[#parts + 1] = GOLD .. "Needs|r " .. Esc(tpl.notes) end
+        if tpl and tpl.notes ~= "" then parts[#parts + 1] = GOLD .. "Requirements|r " .. Esc(tpl.notes) end
         d.line2:SetText(table.concat(parts, "    "))
         local body = {}
         if e.details ~= "" then body[#body + 1] = Esc(e.details) end
@@ -407,7 +403,7 @@ end
 ---------------------------------------------------------------------------
 local function BuildTemplates(view)
     local E = BW.Events
-    local t = Label(view, "Event templates", "GameFontNormalLarge")
+    local t = Label(view, "Event information", "GameFontNormalLarge")
     t:SetPoint("TOPLEFT", 4, -2)
     local hint = Label(view, "What each kind of guild event is.", "GameFontDisableSmall")
     hint:SetPoint("LEFT", t, "RIGHT", 10, 0)
@@ -423,12 +419,12 @@ local function BuildTemplates(view)
         for _, tp in ipairs(E:Templates()) do
             if tp.kind ~= lastKind then
                 lastKind = tp.kind
-                rows[#rows + 1] = { text = GOLD .. (tp.kind or "Other") .. "|r" }
+                rows[#rows + 1] = { text = GOLD .. (tp.kind ~= "" and Esc(tp.kind) or "Other") .. "|r" }
             end
             first = first or tp.id
             local sel = tp.id == EU.selectedTemplate
             rows[#rows + 1] = {
-                text = (sel and (BLUE .. "> |r") or "   ") .. Esc(tp.name) .. (tp.notes ~= "" and (GREY .. "  " .. Esc(tp.notes) .. "|r") or ""),
+                text = (sel and (BLUE .. "> |r") or "   ") .. Esc(tp.name),
                 onClick = function() EU.selectedTemplate = tp.id; view:Refresh() end,
             }
         end
@@ -444,17 +440,20 @@ local function BuildTemplates(view)
         end
         ShowDetails(d, true)
         d.title:SetText(Esc(tp.name))
-        local l1 = { tp.kind or "Other" }
-        if (tp.duration or 0) > 0 then l1[#l1 + 1] = tp.duration .. " min" end
+        local l1 = { tp.kind ~= "" and Esc(tp.kind) or "Other" }
+        local len = E.LengthText(tp)
+        if len then l1[#l1 + 1] = Esc(len) end
         if tp.location ~= "" then l1[#l1 + 1] = Esc(tp.location) end
         d.line1:SetText(table.concat(l1, "  -  "))
-        d.line2:SetText(tp.notes ~= "" and (GOLD .. "Needs|r " .. Esc(tp.notes)) or "")
+        d.line2:SetText(tp.notes ~= "" and (GOLD .. "Requirements|r " .. Esc(tp.notes)) or "")
         d.body:SetText(tp.about ~= "" and Esc(tp.about) or (GREY .. "No description yet.|r"))
         if officer then
             SetButtons(d, {
-                { "Schedule", function() EU:EditEvent(nil, tp.id) end, width = 90 },
-                { "Edit", function() EU:EditTemplate(tp) end, width = 70 },
-                { "Delete", function() StaticPopup_Show("BORDERWATCH_TEMPLATE_DELETE", tp.name, nil, tp.id) end, width = 70 },
+                { "Schedule", function() EU:EditEvent(nil, tp.id) end, width = 80 },
+                { "Edit", function() EU:EditTemplate(tp) end, width = 56 },
+                { "Delete", function() StaticPopup_Show("BORDERWATCH_TEMPLATE_DELETE", tp.name, nil, tp.id) end, width = 60 },
+                { "Move up", function() E:MoveTemplate(tp.id, -1) end, width = 76 },
+                { "Move down", function() E:MoveTemplate(tp.id, 1) end, width = 84 },
             })
         else
             SetButtons(d, nil)
@@ -469,8 +468,8 @@ function EU:BuildPage(page)
     local L = Lib()
     local views, tabs, current = {}, {}, "upcoming"
     local defs = {
+        { key = "templates", label = "Information", build = BuildTemplates },
         { key = "upcoming", label = "Upcoming", build = BuildUpcoming },
-        { key = "templates", label = "Templates", build = BuildTemplates },
         { key = "attendance", label = "Attendance", build = function(v) L.BuildEventsView(v, v) end, officer = true },
     }
     for i, def in ipairs(defs) do

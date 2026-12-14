@@ -3,6 +3,24 @@ Guild addon for <Barrens Border Watch> on WoW Forever.
 Newest version first.
 
 ==========================================================================
+v0.9.16
+==========================================================================
+- Tabs: Home, Roster, Events, Professions, Bank, Officers. Guild Bank is
+  now called Bank, and Events sits between Roster and Professions.
+- Roster: My Rank (members), next to the search box, opens your checklist
+  for the next rank (it was Home > My progress).
+- Events: Templates is now called Information and comes before Upcoming.
+- Officers: Recruitment now holds Shouts (the recruitment posts, formerly
+  "Recruitment") and Welcome, switched at the top. Strikes & Blacklist is
+  now called Rulebreakers.
+- Event templates:
+  - Type is a text box: write any type you like.
+  - Length is free text, so "~90" or "~2 hours" work.
+  - Officers set the order by hand with Move up / Move down.
+  - Requirements show only in the details on the right (no longer in the
+    list), labelled "Requirements" (was "Needs"). Same on events.
+
+==========================================================================
 v0.9.15
 ==========================================================================
 - New: Events tab, for everyone.

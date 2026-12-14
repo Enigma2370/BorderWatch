@@ -4,42 +4,42 @@
 -- in the details for that one night. Everyone sees the schedule and signs
 -- up (Going / Maybe / Can't). Signed-up players get a reminder shortly
 -- before the start. Synced guild-wide.
---   g.etemplates[id] = { id, name, kind, location, duration, notes, about, u, by, deleted }
+--   g.etemplates[id] = { id, name, kind, length, order, location, notes, about, u, by, deleted }
+--     kind and length are free text ("Main event", "~90", "2 hours")
 --   g.gevents[id]    = { id, tid, title, t, location, host, details, u, by, cancelled, deleted }
 --   g.esignups[eventId][name] = { s = "yes" | "maybe" | "no", t }
---   ET: id~kind~duration~updated~by~deleted~name~location~notes~about
+--   ET: id~kind~length~updated~by~deleted~name~location~notes~about~order
 --   EE: id~tid~start~updated~by~flags~title~location~host~details
 --   EY: eventId~name~status~time
 local _, BW = ...
 local E = BW:NewModule("Events")
 
 E.STATUS = { yes = "Going", maybe = "Maybe", no = "Can't go" }
-E.KINDS = { "Main event", "Sub event", "Other" }
 E.REMIND = 15 * 60 -- reminder this long before the start
 E.KEEP = 30 * 86400 -- forget events this long after they happened
 
 -- Starting templates, from the guild's Events & Schedule sheet. Officers can
 -- edit or delete them; every client starts with the same set.
 local PRESETS = {
-    { name = "Patrol Night", kind = "Main event", duration = 120, location = "The Barrens",
+    { name = "Patrol Night", kind = "Main event", length = "120", location = "The Barrens",
         about = "Group open-world PvP skirmishes and conquest." },
-    { name = "Raid Night", kind = "Main event", duration = 180,
+    { name = "Raid Night", kind = "Main event", length = "180",
         about = "Guild raid night. Bosses, loot, and shenanigans." },
-    { name = "Ring of Honor", kind = "Main event", duration = 90,
+    { name = "Ring of Honor", kind = "Main event", length = "90",
         about = "Dueling tournaments, for fun, and sometimes prizes." },
-    { name = "Camp Social", kind = "Main event", duration = 90,
+    { name = "Camp Social", kind = "Main event", length = "90",
         about = "Community building, profession support, casual roleplay." },
-    { name = "Oath of the Frontier", kind = "Sub event", duration = 30, notes = "Grunt promotion",
+    { name = "Oath of the Frontier", kind = "Sub event", length = "30", notes = "Grunt promotion",
         about = "Grunts recite the oath and state their intended path (Scout, Mystic, or Raider) before a witness and a Centurion." },
-    { name = "The Hidden Path", kind = "Sub event", duration = 60, notes = "Scout promotion",
+    { name = "The Hidden Path", kind = "Sub event", length = "60", notes = "Scout promotion",
         about = "Scouts slip alone into hostile Alliance towns and report back everything they find." },
-    { name = "Trial of the Ancestors", kind = "Sub event", duration = 60, notes = "Mystic promotion",
+    { name = "Trial of the Ancestors", kind = "Sub event", length = "60", notes = "Mystic promotion",
         about = "Mystics walk a spiritual path, answering questions about their respective school of magic at each stop." },
-    { name = "The Unbroken Line", kind = "Sub event", duration = 60, notes = "Raider promotion",
+    { name = "The Unbroken Line", kind = "Sub event", length = "60", notes = "Raider promotion",
         about = "Raiders lead a group into an Alliance holdout and hold it for the Horde." },
-    { name = "Trial of Command", kind = "Sub event", duration = 120, notes = "Centurion promotion",
+    { name = "Trial of Command", kind = "Sub event", length = "120", notes = "Centurion promotion",
         about = "Pathfinders, Champions and Legionnaires opt in to lead a weekly (Main) event." },
-    { name = "Oath of Command", kind = "Sub event", duration = 30, notes = "Centurion promotion",
+    { name = "Oath of Command", kind = "Sub event", length = "30", notes = "Centurion promotion",
         about = "An oath ceremony, taken in front of an assembled roster." },
 }
 
@@ -85,13 +85,13 @@ function E:Templates()
         g.etemplates = {}
         for i, p in ipairs(PRESETS) do
             local id = "t" .. i
-            g.etemplates[id] = { id = id, name = p.name, kind = p.kind, duration = p.duration,
+            g.etemplates[id] = { id = id, name = p.name, kind = p.kind, length = p.length or "", order = i,
                 location = p.location or "", notes = p.notes or "", about = p.about or "", u = 0 }
         end
         -- keep whatever officers wrote on the old Events Info page
         local old = g.docs and g.docs.events
         if old and (old.u or 0) > 0 and (old.text or ""):match("%S") then
-            g.etemplates.t0 = { id = "t0", name = "Events info (old page)", kind = "Other", duration = 0,
+            g.etemplates.t0 = { id = "t0", name = "Events info (old page)", kind = "Other", length = "", order = #PRESETS + 1,
                 location = "", notes = "", about = old.text, u = 0 }
         end
     end
@@ -99,14 +99,50 @@ function E:Templates()
     for _, t in pairs(g.etemplates) do
         if not t.deleted then list[#list + 1] = t end
     end
-    local order = {}
-    for i, k in ipairs(E.KINDS) do order[k] = i end
+    -- officers set the order by hand (Move up / Move down)
     table.sort(list, function(a, b)
-        local ka, kb = order[a.kind] or 9, order[b.kind] or 9
-        if ka ~= kb then return ka < kb end
+        local oa, ob = a.order or 999, b.order or 999
+        if oa ~= ob then return oa < ob end
         return a.name:lower() < b.name:lower()
     end)
     return list
+end
+
+-- Length is free text: "90", "~90", "~2 hours". As minutes, for end times.
+function E.Minutes(t)
+    local s = tostring(t and t.length or ""):lower()
+    local n = tonumber(s:match("(%d+%.?%d*)"))
+    if not n then return nil end
+    if s:find("h", 1, true) then n = n * 60 end
+    return math.floor(n)
+end
+
+-- "90" shows as "90 min"; anything else as typed.
+function E.LengthText(t)
+    local s = tostring(t and t.length or "")
+    if s == "" or s == "0" then return nil end
+    if s:match("^~?%s*%d+$") then return s .. " min" end
+    return s
+end
+
+-- Move a template up (-1) or down (+1) in the list. Every template whose
+-- number changes is saved and shared.
+function E:MoveTemplate(id, dir)
+    if not BW:IsOfficer() then return end
+    local list = self:Templates()
+    local i
+    for k, t in ipairs(list) do if t.id == id then i = k end end
+    local j = i and i + dir
+    if not j or j < 1 or j > #list then return end
+    list[i], list[j] = list[j], list[i]
+    local now = time()
+    for k, t in ipairs(list) do
+        if t.order ~= k then
+            t.order, t.u, t.by = k, now, BW:Me()
+            BW.Comm:Send("ET", E.EncodeTemplate(t))
+        end
+    end
+    BW:Fire("GEVENTS_CHANGED")
 end
 
 function E:Template(id)
@@ -116,16 +152,16 @@ function E:Template(id)
 end
 
 function E.EncodeTemplate(t)
-    return table.concat({ t.id, Esc(t.kind), tostring(t.duration or 0), BW.ToB36(t.u or 0), t.by or "",
-        t.deleted and "1" or "0", Esc(t.name), Esc(t.location), Esc(t.notes), Esc(t.about) }, "~")
+    return table.concat({ t.id, Esc(t.kind), Esc(t.length), BW.ToB36(t.u or 0), t.by or "",
+        t.deleted and "1" or "0", Esc(t.name), Esc(t.location), Esc(t.notes), Esc(t.about), tostring(t.order or "") }, "~")
 end
 
 function E.DecodeTemplate(data)
     local f = BW.Split(data, "~")
     if #f < 10 or f[1] == "" then return nil end
-    return { id = f[1], kind = Unesc(f[2]), duration = tonumber(f[3]) or 0, u = BW.FromB36(f[4]) or 0,
+    return { id = f[1], kind = Unesc(f[2]), length = Unesc(f[3]), u = BW.FromB36(f[4]) or 0,
         by = f[5] ~= "" and f[5] or nil, deleted = f[6] == "1" or nil, name = Unesc(f[7]),
-        location = Unesc(f[8]), notes = Unesc(f[9]), about = Unesc(f[10]) }
+        location = Unesc(f[8]), notes = Unesc(f[9]), about = Unesc(f[10]), order = tonumber(f[11] or "") }
 end
 
 function E:SaveTemplate(t)
@@ -133,9 +169,16 @@ function E:SaveTemplate(t)
     self:Templates()
     local store = Store("etemplates")
     local now = time()
+    local old = t.id and store[t.id]
+    local order = old and old.order
+    if not order then
+        order = 0
+        for _, x in pairs(store) do order = math.max(order, x.order or 0) end
+        order = order + 1
+    end
     local rec = {
-        id = t.id or NewID(), name = E.CleanText(t.name, 60), kind = t.kind or "Main event",
-        duration = math.max(0, math.min(600, tonumber(t.duration) or 0)),
+        id = t.id or NewID(), name = E.CleanText(t.name, 60), kind = E.CleanText(t.kind, 30),
+        length = E.CleanText(t.length, 20), order = order,
         location = E.CleanText(t.location, 80), notes = E.CleanText(t.notes, 120),
         about = E.CleanText(t.about, 1000, true), u = now, by = BW:Me(),
     }
@@ -164,6 +207,7 @@ BW.Comm:Register("ET", function(sender, data)
     local store = Store("etemplates")
     local old = store[t.id]
     if old and t.u <= (old.u or 0) then return end
+    t.order = t.order or (old and old.order)
     store[t.id] = t
     BW:Fire("GEVENTS_CHANGED")
 end)
@@ -188,7 +232,8 @@ end
 
 function E:EndTime(e)
     local t = self:Template(e.tid)
-    return e.t + ((t and t.duration or 0) > 0 and t.duration or 60) * 60
+    local m = E.Minutes(t)
+    return e.t + ((m and m > 0) and m or 60) * 60
 end
 
 function E.EncodeEvent(e)

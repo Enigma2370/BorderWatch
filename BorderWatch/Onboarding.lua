@@ -61,34 +61,12 @@ local STEPS = {
     },
     {
         title = "Home: Ranks Info",
-        text = "What each rank means and what it takes to move up. Your own progress towards the next rank is under My progress.",
-        page = "home", sub = "ranks", tab = "home", subTab = "ranks",
-    },
-    {
-        title = "Home: My progress",
         text = function()
-            local rank = MyRank()
-            local cfg = rank and BW.RankConfig.ladder[rank]
-            local t
-            if cfg and cfg.next and #cfg.next > 1 then
-                t = "You're a " .. GOLD .. rank .. "|r. From here you can go on to " .. table.concat(cfg.next, ", ", 1, #cfg.next - 1)
-                    .. " or " .. cfg.next[#cfg.next] .. ". Choose your path with the buttons in your details to see exactly what's left."
-            elseif cfg and cfg.next and #cfg.next == 1 then
-                t = "You're a " .. GOLD .. rank .. "|r, and the next rank is " .. cfg.next[1] .. ". Your details show exactly what's left."
-            elseif rank then
-                t = "You're a " .. GOLD .. rank .. "|r. Select a member to see their checklist."
-            else
-                t = "A checklist for every member, built from the rank sheet. Select a name to see what's left."
-            end
-            t = t .. "\n\nTime at rank and event attendance are counted for you."
-            if Officer() then
-                t = t .. " As an officer you tick off roleplay events, Discord and council votes, and can pick a member's path."
-            else
-                t = t .. " Officers tick off the roleplay events, Discord and council votes."
-            end
-            return t
+            return "What each rank means and what it takes to move up. "
+                .. (Officer() and "Everyone's progress is under Officers > Promotions."
+                    or ("Your own progress towards the next rank is in " .. GOLD .. "My Rank|r on the Roster tab."))
         end,
-        page = "home", sub = "progress", tab = "home", subTab = "progress", when = NotOfficer,
+        page = "home", sub = "ranks", tab = "home", subTab = "ranks",
     },
     {
         title = "Roster",
@@ -103,6 +81,46 @@ local STEPS = {
         page = "roster", tab = "roster",
     },
     {
+        title = "Roster: My Rank",
+        text = function()
+            local rank = MyRank()
+            local cfg = rank and BW.RankConfig.ladder[rank]
+            local t = "The " .. GOLD .. "My Rank|r button, next to the search box, opens your checklist for the next rank.\n\n"
+            if cfg and cfg.next and #cfg.next > 1 then
+                t = t .. "You're a " .. GOLD .. rank .. "|r. From here you can go on to " .. table.concat(cfg.next, ", ", 1, #cfg.next - 1)
+                    .. " or " .. cfg.next[#cfg.next] .. ". Choose your path with the buttons in your details to see exactly what's left."
+            elseif cfg and cfg.next and #cfg.next == 1 then
+                t = t .. "You're a " .. GOLD .. rank .. "|r, and the next rank is " .. cfg.next[1] .. ". Your details show exactly what's left."
+            elseif rank then
+                t = t .. "You're a " .. GOLD .. rank .. "|r. Select a member to see their checklist."
+            else
+                t = t .. "A checklist for every member, built from the rank sheet. Select a name to see what's left."
+            end
+            t = t .. "\n\nTime at rank and event attendance are counted for you."
+            if Officer() then
+                t = t .. " As an officer you tick off roleplay events, Discord and council votes, and can pick a member's path."
+            else
+                t = t .. " Officers tick off the roleplay events, Discord and council votes."
+            end
+            return t
+        end,
+        page = "roster", tab = "roster", when = NotOfficer,
+    },
+    {
+        title = "Events",
+        text = function()
+            local t = "The guild's schedule. Click an event to see when and where it is, what it's about, and who's coming, then sign up: "
+                .. GOLD .. "Going|r, " .. GOLD .. "Maybe|r or " .. GOLD .. "Can't go|r. You'll get a reminder shortly before events you signed up for.\n\n"
+                .. GOLD .. "Information|r explains each kind of guild event."
+            if Officer() then
+                t = t .. "\n\nAs an officer you schedule events (from Information, then fill in the details for that night), edit or cancel them, and "
+                    .. GOLD .. "Log attendance|r from the Going list. " .. GOLD .. "Attendance|r lists what's been logged."
+            end
+            return t
+        end,
+        page = "events", sub = "upcoming", tab = "events",
+    },
+    {
         title = "Professions",
         text = "\"Who can make it?\" Search a recipe or a profession, or click a profession icon to list the guildmates who have it. The online ones are shown first.\n\n"
             .. "Open each of your own profession windows once so Border Watch can share your recipes with the guild. "
@@ -110,7 +128,7 @@ local STEPS = {
         page = "prof", tab = "prof",
     },
     {
-        title = "Guild Bank",
+        title = "Bank",
         text = function()
             return "A copy of the guild vault, with the same tabs and grid. It updates whenever someone with the addon opens the vault, so you can browse it from anywhere.\n\n"
                 .. (Officer() and "Click an item to see it, and use the requests list to mark open requests done or denied."
@@ -119,26 +137,12 @@ local STEPS = {
         page = "bank", tab = "bank",
     },
     {
-        title = "Events",
-        text = function()
-            local t = "The guild's schedule. Click an event to see when and where it is, what it's about, and who's coming, then sign up: "
-                .. GOLD .. "Going|r, " .. GOLD .. "Maybe|r or " .. GOLD .. "Can't go|r. You'll get a reminder shortly before events you signed up for.\n\n"
-                .. GOLD .. "Templates|r explains each kind of guild event."
-            if Officer() then
-                t = t .. "\n\nAs an officer you schedule events (from a template, then fill in the details for that night), edit or cancel them, and "
-                    .. GOLD .. "Log attendance|r from the Going list. " .. GOLD .. "Attendance|r lists what's been logged."
-            end
-            return t
-        end,
-        page = "events", sub = "upcoming", tab = "events",
-    },
-    {
         title = "Officers",
         text = "Everything for running the guild, in one tab:\n\n"
-            .. GOLD .. "Recruitment|r: shared recruitment posts with a cooldown per channel, and a reminder when it's time to post.\n"
+            .. GOLD .. "Recruitment|r: " .. GOLD .. "Shouts|r (recruitment posts with a cooldown per channel, and a reminder when it's time to post) and "
+            .. GOLD .. "Welcome|r (a popup to welcome new members in guild chat).\n"
             .. GOLD .. "Promotions|r: every member's checklist for their next rank.\n"
-            .. GOLD .. "Strikes & Blacklist|r: rule strikes, and at three, removal and the blacklist.\n"
-            .. GOLD .. "Welcome|r: when someone joins, a popup to welcome them in guild chat.",
+            .. GOLD .. "Rulebreakers|r: rule strikes, and at three, removal and the blacklist.",
         page = "officers", sub = "recruit", tab = "officers", when = Officer,
     },
     {

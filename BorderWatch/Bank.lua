@@ -215,7 +215,7 @@ end
 local REFRESH = 600 -- re-share unchanged tabs at most every 10 minutes
 
 -- What happened on the last scan, for Options > Troubleshooting > Last bank scan
-B.vaultLog = { "You haven't opened the vault since your last login or /reload. That's fine: the Guild Bank tab still shows the last saved data." }
+B.vaultLog = { "You haven't opened the vault since your last login or /reload. That's fine: the Bank tab still shows the last saved data." }
 local function Log(fmt, ...)
     table.insert(B.vaultLog, string.format(fmt, ...))
 end

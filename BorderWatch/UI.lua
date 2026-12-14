@@ -937,7 +937,7 @@ local function BuildRequests(page)
     end
 end
 
--- Requests pop-out (opened from the Guild Bank tab, like the notes window)
+-- Requests pop-out (opened from the Bank tab, like the notes window)
 local requestsFrame
 OpenRequestsWindow = function()
     if not requestsFrame then
@@ -1102,7 +1102,7 @@ local CARD_H = 100
 local function BuildRecruit(page)
     local s = R:Settings()
 
-    local title = Label(page, "Recruitment messages", "GameFontNormalLarge")
+    local title = Label(page, "Shouts", "GameFontNormalLarge")
     title:SetPoint("TOPLEFT", 4, -2)
     page.status = Label(page, "", "GameFontHighlightSmall")
     page.status:SetPoint("TOPLEFT", 4, -24)
@@ -1817,10 +1817,45 @@ end
 
 BW:Listen("NOTES_CHANGED", function() BW:Debounce("uirefresh", 0.2, function() BW.UI:Refresh() end) end)
 
--- Promotions (Members) and Events are views on the Officers tab; members see
--- their own progress as Home > My progress.
+-- Promotions (Members) is a view on the Officers tab; members see their own
+-- checklist in the My Rank window (Roster tab, next to the search box).
 UI.lib.BuildMembersView = BuildMembersView
 UI.lib.BuildEventsView = BuildEventsView
+
+local myRank
+function UI:OpenMyRank()
+    if not myRank then
+        local f = CreateFrame("Frame", "BorderWatchMyRankFrame", UIParent, "BackdropTemplate")
+        BW.Theme:Panel(f, 0.97, true)
+        f:SetSize(760, 450)
+        f:SetPoint("CENTER", 0, 40)
+        f:SetFrameStrata("DIALOG")
+        f:EnableMouse(true)
+        f:SetMovable(true)
+        f:SetClampedToScreen(true)
+        f:RegisterForDrag("LeftButton")
+        f:SetScript("OnDragStart", f.StartMoving)
+        f:SetScript("OnDragStop", f.StopMovingOrSizing)
+        f:Hide()
+        tinsert(UISpecialFrames, "BorderWatchMyRankFrame")
+        UI:Scaled(f)
+        local title = Label(f, "My Rank", "GameFontNormalLarge")
+        title:SetPoint("TOPLEFT", 16, -14)
+        local close = BW.Theme:Button(f, "Close", 70, 22)
+        close:SetPoint("TOPRIGHT", -12, -10)
+        close:SetScript("OnClick", function() f:Hide() end)
+        local v = CreateFrame("Frame", nil, f)
+        v:SetPoint("TOPLEFT", 14, -42)
+        v:SetPoint("BOTTOMRIGHT", -14, 14)
+        BuildMembersView(v, v)
+        f.view = v
+        f:SetScript("OnShow", function() v:Refresh() end)
+        BW:Listen("PROMOS_CHANGED", function() if f:IsShown() then v:Refresh() end end)
+        myRank = f
+    end
+    myRank:Show()
+    myRank.view:Refresh()
+end
 
 ---------------------------------------------------------------------------
 -- Home: Overview (MOTD, guild info, online roster, upcoming events) and
@@ -2170,7 +2205,6 @@ local function BuildHome(page)
         { key = "overview", label = "Overview", build = BuildOverview },
         { key = "rules", label = "Guild Rules", build = BuildDocView("rules", "Guild Rules") },
         { key = "ranks", label = "Ranks Info", build = BuildDocView("ranks", "Ranks Info") },
-        { key = "progress", label = "My progress", build = BuildMembersView, memberOnly = true },
     }
     for i, def in ipairs(defs) do
         local b = BW.Theme:Button(page, def.label, 120, 20)
@@ -2191,11 +2225,7 @@ local function BuildHome(page)
     end
 
     function page:Refresh()
-        -- officers follow everyone's progress on Officers > Promotions instead
-        local officer = BW:IsOfficer()
-        if current == "progress" and officer then current = "overview" end
         for _, def in ipairs(defs) do
-            tabs[def.key]:SetShown(not (def.memberOnly and officer))
             BW.Theme:SetSelected(tabs[def.key], def.key == current)
             views[def.key]:SetShown(def.key == current)
         end
@@ -2410,9 +2440,9 @@ end
 local TABS = {
     { key = "home",     label = "Home",        build = BuildHome },
     { key = "roster",   label = "Roster",      build = function(page) BW.Roster:BuildPage(page) end },
-    { key = "prof",     label = "Professions", build = BuildProfessions },
-    { key = "bank",     label = "Guild Bank",  build = BuildBank },
     { key = "events",   label = "Events",      build = function(page) BW.EventsUI:BuildPage(page) end },
+    { key = "prof",     label = "Professions", build = BuildProfessions },
+    { key = "bank",     label = "Bank",        build = BuildBank },
     { key = "officers", label = "Officers",    build = function(page) BW.OfficerUI:BuildPage(page) end, officer = true },
 }
 
@@ -2541,12 +2571,15 @@ local function CanSee(key)
 end
 
 -- Old page names: Recruitment and Promotions are views on the Officers tab
--- now (members see their own progress under Home).
+-- now (members see their own checklist in the My Rank window).
 local MOVED = { recruit = { "officers", "recruit" }, promos = { "officers", "promos" } }
 function UI:ShowPage(key, view)
     if MOVED[key] then
         key, view = MOVED[key][1], view or MOVED[key][2]
-        if not BW:IsOfficer() then key, view = "home", "progress" end
+        if not BW:IsOfficer() then
+            if key == "officers" and view == "promos" then return UI:OpenMyRank() end
+            key, view = "home", nil
+        end
     end
     if not CanSee(key) then key = "home" end
     if key == "settings" and self.current ~= "settings" then self.prevPage = self.current end

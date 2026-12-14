@@ -239,14 +239,31 @@ run("Recruitment and Promotions live on the Officers tab (old names still work)"
   local o = BW.UI._pages.officers
   check(o.views.promos._shown, "Promotions view not shown")
   BW.UI:ShowPage("recruit"); check(o.views.recruit._shown, "Recruitment view not shown")
-  for _, k in ipairs({ "recruit", "promos", "discipline", "welcome" }) do o:ShowView(k); check(o.views[k]._shown, k) end
+  for _, k in ipairs({ "recruit", "promos", "discipline" }) do o:ShowView(k); check(o.views[k]._shown, k) end
+  check(o.tabs.discipline._text == "Rulebreakers" and o.tabs.recruit._text == "Recruitment", "labels")
+  -- Recruitment holds Shouts and Welcome
+  o:ShowView("welcome"); check(o.views.recruit._shown and o.views.recruit.parts.welcome._shown, "Welcome part")
+  o:ShowView("shouts"); check(o.views.recruit.parts.shouts._shown, "Shouts part")
+  check(o.views.recruit.btns.shouts._text == "Shouts")
   check(BW.UI.frame.tabs.recruit == nil and BW.UI.frame.tabs.promos == nil, "old main tabs still there")
-  -- members: their own progress on Home
+  check(BW.UI._pages.home.views.progress == nil, "My progress still on Home")
+  -- members: My Rank on the Roster tab opens their checklist
   myRank = "Grunt"; BW:UpdateRoster()
-  BW.UI:ShowPage("promos"); check(BW.UI.current == "home", "member sent to "..tostring(BW.UI.current))
-  check(BW.UI._pages.home.views.progress._shown, "My progress not shown for a member")
-  myRank = "Centurion"; BW:UpdateRoster(); BW.UI:ShowPage("home")
-  check(BW.UI._pages.home.tabs.progress._shown == false, "officer sees My progress tab")
+  BW.UI:ShowPage("roster"); local rp = BW.UI._pages.roster
+  check(rp.myRank._shown and rp.myRank._text == "My Rank", "My Rank button missing for members")
+  rp.myRank:Click(); check(_G.BorderWatchMyRankFrame and _G.BorderWatchMyRankFrame._shown, "My Rank window not shown")
+  BW.UI:ShowPage("promos"); check(_G.BorderWatchMyRankFrame._shown)
+  myRank = "Centurion"; BW:UpdateRoster(); BW.UI:ShowPage("roster")
+  check(rp.myRank._shown == false, "officers see My Rank")
+end)
+run("Main tabs: order and names", function()
+  local want = { "Home", "Roster", "Events", "Professions", "Bank", "Officers" }
+  local f = BW.UI.frame
+  for i, key in ipairs({ "home", "roster", "events", "prof", "bank", "officers" }) do
+    check(f.tabs[key]._text == want[i], key .. " = " .. tostring(f.tabs[key]._text))
+  end
+  local p = BW.UI._pages.events
+  check(p.tabs.templates._text == "Information", "Information tab label")
 end)
 run("Home online list: click opens the profile, right-click whispers", function()
   local opened, told
@@ -578,10 +595,12 @@ run("Events: starting templates from the guild sheet; Home has no Events Info pa
 end)
 run("Events: template and event round trip (tildes, line breaks, pipes)", function()
   local E = BW.Events
-  local t = { id = "x", kind = "Main event", duration = 90, u = 5, by = "Aanga Stormbinder", name = "A~B",
+  local t = { id = "x", kind = "Main event", length = "~90", order = 4, u = 5, by = "Aanga Stormbinder", name = "A~B",
     location = "Crossroads", notes = "Bring | food", about = "Line one\nLine ~two" }
   local b = E.DecodeTemplate(E.EncodeTemplate(t))
-  check(b.name == "A~B" and b.notes == "Bring | food" and b.about == "Line one\nLine ~two" and b.duration == 90, b.about)
+  check(b.name == "A~B" and b.notes == "Bring | food" and b.about == "Line one\nLine ~two" and b.length == "~90" and b.order == 4, b.about)
+  check(E.Minutes(b) == 90 and E.LengthText(b) == "~90 min", tostring(E.LengthText(b)))
+  check(E.Minutes({ length = "~2 hours" }) == 120 and E.LengthText({ length = "~2 hours" }) == "~2 hours")
   local e = { id = "e1", tid = "t1", t = 1800000000, u = 7, by = "Aanga Stormbinder", title = "Patrol~Night",
     location = "XR", host = "Aanga", details = "Meet at\nthe gate", cancelled = true }
   local c = E.DecodeEvent(E.EncodeEvent(e))
@@ -641,6 +660,19 @@ run("Events: old Events Info text kept as a template", function()
   local found
   for _, t in ipairs(BW.Events:Templates()) do if t.about == "Our events are great" then found = t end end
   check(found, "old Events Info text lost")
+end)
+
+run("Events: templates keep a hand-set order (Move up / Move down)", function()
+  local E = BW.Events
+  local g = BW:GuildDB(); g.etemplates = nil
+  local list = E:Templates()
+  check(list[1].name == "Patrol Night" and list[2].name == "Raid Night", "presets not in sheet order")
+  E:MoveTemplate(list[2].id, -1)
+  list = E:Templates()
+  check(list[1].name == "Raid Night" and list[2].name == "Patrol Night", "move up didn't work")
+  E:MoveTemplate(list[#list].id, 1) -- already last: nothing happens
+  local rec = E:SaveTemplate({ name = "New one", kind = "Fun night", length = "~45" })
+  list = E:Templates(); check(list[#list].id == rec.id and rec.kind == "Fun night", "new template not last")
 end)
 
 print(string.format("\n%d passed, %d failed", pass, fail))

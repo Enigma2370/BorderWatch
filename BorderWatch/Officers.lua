@@ -1,8 +1,9 @@
 -- Border Watch: Officers tab (Centurions and up).
---   Recruitment, Promotions: built by UI.lua, shown here
---   Strikes & Blacklist: rule strikes per member (at the limit: remove +
---                        blacklist) and players who must not rejoin
---   Welcome:   the messages offered when someone joins the guild
+--   Recruitment:  Shouts (recruitment posts, built by UI.lua) and Welcome
+--                 (the messages offered when someone joins the guild)
+--   Promotions:   built by UI.lua, shown here
+--   Rulebreakers: rule strikes per member (at the limit: remove +
+--                 blacklist) and players who must not rejoin
 -- Data and syncing live in Discipline.lua and Welcome.lua.
 local _, BW = ...
 local O = BW:NewModule("OfficerUI")
@@ -435,16 +436,46 @@ local function BuildWelcome(view)
     end
 end
 
--- Officers tab: Recruitment and Promotions (built by UI.lua), then
--- Strikes & Blacklist and Welcome.
+-- Recruitment: Shouts (recruitment posts) and Welcome (new members), one
+-- section with a switch at the top.
+local function BuildRecruitment(view)
+    local L = Lib()
+    local parts, btns, current = {}, {}, "shouts"
+    local defs = {
+        { key = "shouts", label = "Shouts", build = function(v) L.BuildRecruit(v) end },
+        { key = "welcome", label = "Welcome", build = BuildWelcome },
+    }
+    for i, def in ipairs(defs) do
+        local b = BW.Theme:Button(view, def.label, 110, 20)
+        b:SetPoint("TOPLEFT", (i - 1) * 114, 0)
+        b:SetScript("OnClick", function() current = def.key; view:Refresh() end)
+        btns[def.key] = b
+        local v = CreateFrame("Frame", nil, view)
+        v:SetPoint("TOPLEFT", 0, -26)
+        v:SetPoint("BOTTOMRIGHT")
+        v:Hide()
+        def.build(v)
+        parts[def.key] = v
+    end
+    view.parts, view.btns = parts, btns
+    function view:ShowPart(key) if parts[key] then current = key; view:Refresh() end end
+    function view:Refresh()
+        for _, def in ipairs(defs) do
+            BW.Theme:SetSelected(btns[def.key], def.key == current)
+            parts[def.key]:SetShown(def.key == current)
+        end
+        parts[current]:Refresh()
+    end
+end
+
+-- Officers tab: Recruitment (Shouts + Welcome), Promotions, Rulebreakers.
 function O:BuildPage(page)
     local L = Lib()
     local views, tabs, current = {}, {}, "recruit"
     local defs = {
-        { key = "recruit", label = "Recruitment", build = function(v) L.BuildRecruit(v) end },
+        { key = "recruit", label = "Recruitment", build = BuildRecruitment },
         { key = "promos", label = "Promotions", build = function(v) L.BuildMembersView(v, v) end },
-        { key = "discipline", label = "Strikes & Blacklist", build = BuildDiscipline },
-        { key = "welcome", label = "Welcome", build = BuildWelcome },
+        { key = "discipline", label = "Rulebreakers", build = BuildDiscipline },
     }
     local w = 182
     for i, def in ipairs(defs) do
@@ -460,7 +491,10 @@ function O:BuildPage(page)
         views[def.key] = v
     end
     page.views, page.tabs = views, tabs
-    function page:ShowView(key) if views[key] then current = key; page:Refresh() end end
+    function page:ShowView(key)
+        if key == "welcome" or key == "shouts" then views.recruit:ShowPart(key); key = "recruit" end
+        if views[key] then current = key; page:Refresh() end
+    end
     function page:Refresh()
         for _, def in ipairs(defs) do
             BW.Theme:SetSelected(tabs[def.key], def.key == current)
