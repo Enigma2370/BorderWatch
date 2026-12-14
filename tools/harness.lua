@@ -675,6 +675,14 @@ run("Events: templates keep a hand-set order (Move up / Move down)", function()
   list = E:Templates(); check(list[#list].id == rec.id and rec.kind == "Fun night", "new template not last")
 end)
 
+run("Promotions: no RP event or 'willing to moderate' items to tick off", function()
+  for rank, cfg in pairs(BW.RankConfig.ladder) do
+    for _, r in ipairs(cfg.reqs) do
+      check(not r.label:find("^RP ") and not r.label:lower():find("willing", 1, true), rank .. ": " .. r.label)
+    end
+  end
+end)
+
 print(string.format("\n%d passed, %d failed", pass, fail))
 for _, m in ipairs(chat) do if m:find("rror") then print("CHAT:", m) end end
 os.exit(fail==0 and 0 or 1)

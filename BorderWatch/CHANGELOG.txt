@@ -3,6 +3,19 @@ Guild addon for <Barrens Border Watch> on WoW Forever.
 Newest version first.
 
 ==========================================================================
+v0.9.17
+==========================================================================
+- Promotions: the promotion RP events (Oath of the Frontier, The Hidden
+  Path, Trial of the Ancestors, The Unbroken Line, Trial of Command & Oath
+  of Command) are no longer listed as requirements. They're where the
+  promotion is given, so members now show as ready without them.
+- The built-in Ranks Info text drops them too. (If your officers have
+  edited Ranks Info in game, edit those lines out there as well.)
+- Promotions: "Willing to moderate, enforce rules fairly and help run
+  events" is no longer a checklist item for Centurion. It's still a
+  requirement, and still listed on the Ranks Info page.
+
+==========================================================================
 v0.9.16
 ==========================================================================
 - Tabs: Home, Roster, Events, Professions, Bank, Officers. Guild Bank is

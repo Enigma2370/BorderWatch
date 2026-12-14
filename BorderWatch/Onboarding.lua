@@ -98,9 +98,9 @@ local STEPS = {
             end
             t = t .. "\n\nTime at rank and event attendance are counted for you."
             if Officer() then
-                t = t .. " As an officer you tick off roleplay events, Discord and council votes, and can pick a member's path."
+                t = t .. " As an officer you tick off Discord and council votes, and can pick a member's path."
             else
-                t = t .. " Officers tick off the roleplay events, Discord and council votes."
+                t = t .. " Officers tick off Discord and council votes."
             end
             return t
         end,
@@ -163,9 +163,9 @@ local STEPS = {
             end
             t = t .. "\n\nTime at rank and event attendance are counted for you."
             if Officer() then
-                t = t .. " As an officer you tick off roleplay events, Discord and council votes, and can pick a member's path."
+                t = t .. " As an officer you tick off Discord and council votes, and can pick a member's path."
             else
-                t = t .. " Officers tick off the roleplay events, Discord and council votes."
+                t = t .. " Officers tick off Discord and council votes."
             end
             return t
         end,
