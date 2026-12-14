@@ -74,7 +74,7 @@ local STEPS = {
             local t = "The guild roster: name, level, class, rank, zone, note and when someone was last online.\n\n"
                 .. "Click a column title to sort, use the search box (names, ranks, zones, professions), and untick " .. GOLD .. "Show offline|r to hide offline members. "
                 .. "Click a member for their details: notes, whisper, invite and their Border Watch professions"
-            if Officer() then t = t .. ", plus your " .. GOLD .. "Player notes|r and their " .. GOLD .. "Strikes|r" end
+            if Officer() then t = t .. ", plus your " .. GOLD .. "Player note|r and their " .. GOLD .. "Strikes|r" end
             t = t .. "."
             return t
         end,

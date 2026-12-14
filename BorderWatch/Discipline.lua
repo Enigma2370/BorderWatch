@@ -5,7 +5,7 @@
 -- Officers are warned when a blacklisted player joins the guild or is
 -- invited, or is found on the roster.
 --
--- Like Player notes, all of this only travels over the guild's OFFICER addon
+-- Like the Player note, all of this only travels over the guild's OFFICER addon
 -- channel, so it never reaches a non-officer's computer.
 --   g.strikes[id]    = { id, member, rule, reason, by, t, u, deleted }
 --   g.blacklist[key] = { key, name, reason, by, t, u, removed }

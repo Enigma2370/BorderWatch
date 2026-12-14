@@ -1235,117 +1235,9 @@ StaticPopupDialogs["BORDERWATCH_EVENT"] = {
     end,
 }
 
----------------------------------------------------------------------------
--- Player notes window (one member at a time)
----------------------------------------------------------------------------
-local notesFrame
-local function OpenNotes(member)
-    if not BW:IsOfficer() then return end
-    local N = BW.Notes
-    if not notesFrame then
-        local f = CreateFrame("Frame", "BorderWatchNotesFrame", UIParent, "BackdropTemplate")
-        BW.Theme:Panel(f, 0.97, true)
-        f:SetSize(470, 460)
-        f:SetPoint("CENTER", 260, 0)
-        f:SetFrameStrata("DIALOG")
-        f:EnableMouse(true)
-        f:SetMovable(true)
-        f:SetClampedToScreen(true)
-        f:RegisterForDrag("LeftButton")
-        f:SetScript("OnDragStart", f.StartMoving)
-        f:SetScript("OnDragStop", f.StopMovingOrSizing)
-        tinsert(UISpecialFrames, "BorderWatchNotesFrame")
-        UI:Scaled(f)
-        f.title = Label(f, "", "GameFontNormalLarge")
-        f.title:SetPoint("TOPLEFT", 16, -14)
-        local private = Label(f, "Private: only officers receive or can see these.", "GameFontDisableSmall")
-        private:SetPoint("TOPLEFT", f.title, "BOTTOMLEFT", 0, -4)
-        local close = BW.Theme:Button(f, "Close", 70, 22)
-        close:SetPoint("TOPRIGHT", -12, -12)
-        close:SetScript("OnClick", function() f:Hide() end)
-
-        local scroll = CreateFrame("ScrollFrame", nil, f, "UIPanelScrollFrameTemplate")
-        scroll:SetPoint("TOPLEFT", 14, -54)
-        scroll:SetPoint("BOTTOMRIGHT", -34, 118)
-        local child = CreateFrame("Frame", nil, scroll)
-        child:SetSize(1, 1)
-        scroll:SetScrollChild(child)
-        scroll:SetScript("OnSizeChanged", function(_, w) child:SetWidth(w) end)
-        f.child, f.cards = child, {}
-        f.empty = Label(f, "No notes yet.", "GameFontDisable")
-        f.empty:SetPoint("TOP", scroll, "TOP", 0, -30)
-
-        local box = CreateFrame("Frame", nil, f, "BackdropTemplate")
-        BW.Theme:Panel(box, 0.6)
-        box:SetPoint("BOTTOMLEFT", 14, 44)
-        box:SetPoint("BOTTOMRIGHT", -14, 44)
-        box:SetHeight(66)
-        local eb = CreateFrame("EditBox", nil, box)
-        eb:SetMultiLine(true)
-        eb:SetAutoFocus(false)
-        eb:SetFontObject(ChatFontNormal)
-        eb:SetMaxLetters(N.MAX_LEN)
-        eb:SetPoint("TOPLEFT", 8, -8)
-        eb:SetPoint("BOTTOMRIGHT", -8, 8)
-        eb:SetScript("OnEscapePressed", eb.ClearFocus)
-        box:EnableMouse(true)
-        box:SetScript("OnMouseDown", function() eb:SetFocus() end)
-        f.eb = eb
-        f.count = Label(f, "", "GameFontDisableSmall")
-        f.count:SetPoint("BOTTOMLEFT", 18, 20)
-        eb:SetScript("OnTextChanged", function(self) f.count:SetText(#self:GetText() .. " / " .. N.MAX_LEN) end)
-        local add = BW.Theme:Button(f, "Add note", 100, 24)
-        add:SetPoint("BOTTOMRIGHT", -14, 12)
-        add:SetScript("OnClick", function()
-            N:Add(f.member, eb:GetText())
-            eb:SetText("")
-            eb:ClearFocus()
-        end)
-
-        function f:Refresh()
-            if not self:IsShown() or not self.member then return end
-            self.title:SetText("Player notes: " .. BW:ColorName(self.member))
-            local notes = N:For(self.member)
-            local y = 0
-            for i, n in ipairs(notes) do
-                local c = self.cards[i]
-                if not c then
-                    c = CreateFrame("Frame", nil, self.child, "BackdropTemplate")
-                    BW.Theme:Panel(c, 0.35)
-                    c.meta = Label(c, "", "GameFontDisableSmall")
-                    c.meta:SetPoint("TOPLEFT", 8, -6)
-                    c.text = Label(c, "", "GameFontHighlight")
-                    c.text:SetPoint("TOPLEFT", 8, -22)
-                    c.text:SetWordWrap(true)
-                    c.del = BW.Theme:Button(c, "Delete", 60, 18)
-                    c.del:SetPoint("TOPRIGHT", -6, -4)
-                    self.cards[i] = c
-                end
-                c:ClearAllPoints()
-                c:SetPoint("TOPLEFT", 0, -y)
-                c:SetPoint("RIGHT", self.child, "RIGHT")
-                c.text:SetWidth(math.max(100, (self.child:GetWidth() or 400) - 16))
-                c.meta:SetText(BW:ColorName(n.by or "?") .. "  |cff888888" .. date("%m/%d/%Y %I:%M %p", n.t) .. "|r")
-                c.text:SetText(n.text)
-                local h = (c.text:GetStringHeight() or 14) + 32
-                c:SetHeight(h)
-                c.del:SetScript("OnClick", function() N:Delete(self.member, n.id) end)
-                c:Show()
-                y = y + h + 6
-            end
-            for i = #notes + 1, #self.cards do self.cards[i]:Hide() end
-            self.child:SetHeight(math.max(1, y))
-            self.empty:SetShown(#notes == 0)
-        end
-        notesFrame = f
-        BW:Listen("NOTES_CHANGED", function() f:Refresh() end)
-        BW:Listen("ROSTER_CHANGED", function() if not BW:IsOfficer() then f:Hide() end end)
-    end
-    notesFrame.member = member
-    notesFrame.eb:SetText("")
-    notesFrame:Show()
-    notesFrame:Refresh()
-end
+-- Player notes are one note per member, edited in a popup like Blizzard's
+-- notes (Notes.lua). Kept under the old name for anything still calling it.
+local function OpenNotes(member) BW.Notes:Edit(member) end
 UI.OpenNotes = OpenNotes -- (the Roster pop-out has a button for it)
 -- shared building blocks for pages built in other files (Officers.lua)
 UI.lib = { Label = Label, MakeList = MakeList, Dropdown = Dropdown, BuildRecruit = BuildRecruit }
@@ -1476,14 +1368,14 @@ local function BuildMembersView(page, view)
         d.events[i] = cb
     end
 
-    -- section: player notes (officers only; the Roster pop-out shows the same notes)
-    d.notesHeader = Label(d, "Player notes", "GameFontNormal")
+    -- section: player note (officers only; the same note as the Roster panel)
+    d.notesHeader = Label(d, "Player note", "GameFontNormal")
     d.notesHeader:SetPoint("BOTTOMLEFT", 10, 34)
     d.notesPreview = Label(d, "", "GameFontHighlightSmall")
     d.notesPreview:SetPoint("BOTTOMLEFT", 10, 14)
     d.notesPreview:SetPoint("RIGHT", d, "RIGHT", -130, 0)
     d.notesPreview:SetWordWrap(false)
-    d.notesBtn = BW.Theme:Button(d, "Open notes", 110, 22)
+    d.notesBtn = BW.Theme:Button(d, "Edit note", 110, 22)
     d.notesBtn:SetPoint("BOTTOMRIGHT", -10, 10)
     d.notesBtn:SetScript("OnClick", function() if selected then OpenNotes(selected) end end)
 
@@ -1639,12 +1531,10 @@ local function BuildMembersView(page, view)
         end
 
         if officer then
-            local notes = BW.Notes:For(selected)
-            d.notesHeader:SetText("Player notes  |cff888888(" .. #notes .. ")|r")
-            d.notesPreview:SetText(#notes > 0
-                and ("|cff888888" .. BW:Short(notes[1].by or "?") .. ":|r " .. notes[1].text)
-                or "|cff888888No notes yet.|r")
-            d.notesBtn:SetText(#notes > 0 and "Open notes" or "Add a note")
+            local n = BW.Notes:Get(selected)
+            d.notesHeader:SetText("Player note")
+            d.notesPreview:SetText(n and n.text:gsub("|", "||") or "|cff888888(none)|r")
+            d.notesBtn:SetText(n and "Edit note" or "Add a note")
         end
     end
 

@@ -3,6 +3,17 @@ Guild addon for <Barrens Border Watch> on WoW Forever.
 Newest version first.
 
 ==========================================================================
+v0.9.20
+==========================================================================
+- Player notes are now a single Player note per member, shown and edited
+  just like the Note and Officer note: a box under them in the member
+  panel; click it (officers) to edit it in a popup. Empty it to clear it.
+  Still private to officers. Officers > Promotions has an Edit note button
+  for the same note. The separate Player notes window is gone.
+  (Members with several notes from earlier versions show the newest one;
+  saving the note replaces them all.)
+
+==========================================================================
 v0.9.19
 ==========================================================================
 - Roster: the Guild window button is gone from the Roster page and the

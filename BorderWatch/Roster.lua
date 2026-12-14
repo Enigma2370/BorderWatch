@@ -243,19 +243,26 @@ function RS:MemberFrame()
     f.profEmpty:SetWidth(PANEL_W - 2 * PAD)
     f.profEmpty:SetWordWrap(true)
 
-    -- officers: Player notes (latest one shown) and strikes
-    f.pnHead = Label(f, "Player notes", "GameFontNormalSmall")
-    f.pnLatest = Label(f, "", "GameFontHighlightSmall")
-    f.pnLatest:SetWidth(PANEL_W - 2 * PAD)
-    f.pnLatest:SetJustifyV("TOP")
-    f.pnLatest:SetWordWrap(true)
-    if f.pnLatest.SetMaxLines then f.pnLatest:SetMaxLines(3) end
-    f.pnAll = T:Button(f, "Notes", 80, 20)
-    f.pnAll:SetScript("OnClick", function() if f.member and BW.UI.OpenNotes then BW.UI.OpenNotes(f.member) end end)
-    f.skBtn = T:Button(f, "Strikes", 100, 20)
-    f.skBtn:SetPoint("LEFT", f.pnAll, "RIGHT", 6, 0)
+    -- officers: the Player note (like the two notes above; click to edit) and strikes
+    f.pnLabel = Label(f, "Player note:", "GameFontNormalSmall")
+    f.pn = NoteBox(f)
+    f.pn:EnableMouse(true)
+    f.pn:SetScript("OnMouseUp", function() if f.member then BW.Notes:Edit(f.member) end end)
+    f.pn:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:AddLine("Player note")
+        local n = f.member and BW.Notes:Get(f.member)
+        if n then
+            GameTooltip:AddLine(n.text, 1, 1, 1, true)
+            GameTooltip:AddLine("By " .. BW:Short(n.by or "?") .. ", " .. BW.Ago(n.u or n.t), 0.6, 0.6, 0.6)
+        end
+        GameTooltip:AddLine("Only officers can see this. Click to edit.", 0.5, 0.8, 1, true)
+        GameTooltip:Show()
+    end)
+    f.pn:SetScript("OnLeave", GameTooltip_Hide)
+    f.skBtn = T:Button(f, "Strikes", 120, 20)
     f.skBtn:SetScript("OnClick", function() if f.member and BW.OfficerUI then BW.OfficerUI:OpenStrikes(f.member) end end)
-    f.pnParts = { f.pnHead, f.pnLatest, f.pnAll, f.skBtn }
+    f.pnParts = { f.pnLabel, f.pn, f.skBtn }
 
     -- actions
     f.whisper = T:Button(f, "Whisper", 108, 22)
@@ -307,6 +314,11 @@ function RS:MemberFrame()
             y = Put(self.offLabel, y, 14)
             y = Put(self.off, y, 34 + 6)
         end
+        if officer and name then
+            y = Put(self.pnLabel, y, 14)
+            y = Put(self.pn, y, 34 + 4)
+            y = Put(self.skBtn, y, 20 + 8)
+        end
         y = Put(self.profHead, y, 16)
         self.profMeta:ClearAllPoints()
         self.profMeta:SetPoint("RIGHT", self, "RIGHT", -PAD, 0)
@@ -320,22 +332,11 @@ function RS:MemberFrame()
         else
             self.profEmpty:ClearAllPoints()
         end
-        y = y - 8
         for _, w in ipairs(self.pnParts) do w:SetShown(officer and name ~= nil) end
         if officer and name then
-            local notes = BW.Notes:For(name)
-            self.pnHead:SetText(string.format("Player notes  |cff888888(%d)|r", #notes))
-            local n = notes[1]
-            self.pnLatest:SetText(n and (Esc(n.text) .. "  " .. Grey("- " .. BW:Short(n.by or "?") .. ", " .. BW.Ago(n.t)))
-                or Grey("No notes yet."))
-            y = Put(self.pnHead, y, 14)
-            y = Put(self.pnLatest, y, (self.pnLatest:GetStringHeight() or 12) + 4)
-            y = Put(self.pnAll, y, 26)
-            local D = BW.Discipline
-            if D then
-                local c, limit = D:Count(name), D:Limit()
-                self.skBtn:SetText(string.format("Strikes %s%d/%d|r", c >= limit and "|cffff5050" or (c > 0 and "|cffffd100" or ""), c, limit))
-            end
+            -- right under the notes, the same way
+            local n = BW.Notes:Get(name)
+            self.pn.text:SetText(n and Esc(n.text) or Grey("(none)"))
         end
         self:SetHeight(-y + 12 + 22 + 8)
     end

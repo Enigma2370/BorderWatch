@@ -136,22 +136,31 @@ run("Member panel: docked to the Border Watch window, compact, Blizzard-style li
   check(f._w == 250, "panel width " .. tostring(f._w))
   check(f._h and f._h > 150 and f._h <= 480, "panel height " .. tostring(f._h))
 end)
-run("Member panel: Player notes summary and buttons (officer)", function()
-  check(f.pnAll._shown and f.skBtn._shown, "officer buttons hidden")
-  BW.Notes:Add("Aanga Stormbinder", "first note")
+run("Member panel: Player note works like the Note / Officer note boxes (officer)", function()
+  check(f.pnLabel._text == "Player note:" and f.pn._shown and f.skBtn._shown, "player note box hidden for officer")
+  BW.Notes:Set("Aanga Stormbinder", "Good with new players")
   f:RefreshNotes()
-  check(f.pnHead._text:find("%(1%)"), f.pnHead._text)
-  check(f.pnLatest._text:find("first note", 1, true), tostring(f.pnLatest._text))
-  local opened
-  local oldOpen = BW.UI.OpenNotes; BW.UI.OpenNotes = function(n) opened = n end
-  f.pnAll:Click(); check(opened == "Aanga Stormbinder", "Notes button")
-  BW.UI.OpenNotes = oldOpen
-  BW.Notes:Delete("Aanga Stormbinder", BW.Notes:For("Aanga Stormbinder")[1].id)
-  check(#BW.Notes:For("Aanga Stormbinder")==0, "not deleted")
+  check(f.pn.text._text == "Good with new players", tostring(f.pn.text._text))
+  -- one note per member: setting it again replaces it
+  BW.Notes:Set("Aanga Stormbinder", "Leads Patrol Night")
+  check(#BW.Notes:For("Aanga Stormbinder") == 1 and BW.Notes:Get("Aanga Stormbinder").text == "Leads Patrol Night")
+  -- clicking the box opens the edit popup
+  local shown
+  local old = StaticPopup_Show; StaticPopup_Show = function(which, a, b, data) shown = which .. ":" .. tostring(data) end
+  f.pn._scripts.OnMouseUp(f.pn)
+  StaticPopup_Show = old
+  check(shown == "BORDERWATCH_PLAYER_NOTE:Aanga Stormbinder", tostring(shown))
+  -- clearing it
+  BW.Notes:Set("Aanga Stormbinder", "")
+  check(BW.Notes:Get("Aanga Stormbinder") == nil, "note not cleared")
+  -- old several-notes data: newest shown, saving retires the rest
+  BW.Notes:Add("Zug Zug", "older"); BW.Notes:Add("Zug Zug", "newer")
+  BW.Notes:Set("Zug Zug", "only one now")
+  check(#BW.Notes:For("Zug Zug") == 1, "old notes not retired")
 end)
 run("Notes added in the pop-out are shared (Promotions members view reads them)", function()
-  BW.Notes:Add("Moist Fleeb", "from roster")
-  check(#BW.Notes:For("Moist Fleeb")==1)
+  BW.Notes:Set("Moist Fleeb", "from roster")
+  check(BW.Notes:Get("Moist Fleeb").text == "from roster")
   BW.UI:Build()
   local o = BW.UI._pages.officers
   check(o.views.promos and o.views.recruit, "Officers tab missing Promotions / Recruitment")
@@ -159,7 +168,7 @@ end)
 run("Non-officer: Player notes hidden", function()
   myRank = "Grunt"; BW:UpdateRoster()
   BW.Roster:OpenMember("Zug Zug")
-  check(f.pnHead._shown==false, "section visible to non-officer")
+  check(f.pn._shown==false and f.pnLabel._shown==false, "player note visible to non-officer")
   myRank = "Centurion"; BW:UpdateRoster()
 end)
 
