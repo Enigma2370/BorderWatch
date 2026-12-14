@@ -1,17 +1,17 @@
--- Border Watch: Roster page and member pop-out.
+-- Border Watch: Roster page and member panel.
 --
 -- A rebuild of Blizzard's guild roster (name, level, class, rank, zone, note,
 -- last online) with sorting, search and an offline toggle. Click a member to
--- open the pop-out: the details Blizzard's own member window shows, plus
--- their Border Watch professions, their Player notes and strikes (officers).
+-- open the member panel beside the window: the details Blizzard's own member
+-- window shows, plus their Border Watch professions, their Player notes and
+-- strikes (officers).
 --
 -- What can and can't be done from an addon:
 --   Works here:   viewing everything, whisper, invite, and Player notes
 --                 (add / delete, officers only).
 --   Display only: Blizzard's public and officer notes (the game blocks
---                 addons from changing them), and promote / demote / remove.
---                 Those buttons open Blizzard's window, the same way "Edit
---                 MotD" does on the Home page.
+--                 addons from changing them). Promote / demote / remove are
+--                 done in Blizzard's own guild window.
 local _, BW = ...
 local RS = BW:NewModule("Roster")
 
@@ -257,23 +257,13 @@ function RS:MemberFrame()
     f.skBtn:SetScript("OnClick", function() if f.member and BW.OfficerUI then BW.OfficerUI:OpenStrikes(f.member) end end)
     f.pnParts = { f.pnHead, f.pnLatest, f.pnAll, f.skBtn }
 
-    -- actions (like the guild window's Group Invite / Remove row)
-    f.whisper = T:Button(f, "Whisper", 70, 22)
+    -- actions
+    f.whisper = T:Button(f, "Whisper", 108, 22)
     f.whisper:SetPoint("BOTTOMLEFT", PAD, 12)
     f.whisper:SetScript("OnClick", function() Whisper(f.member) end)
-    f.invite = T:Button(f, "Invite", 64, 22)
-    f.invite:SetPoint("LEFT", f.whisper, "RIGHT", 4, 0)
+    f.invite = T:Button(f, "Invite", 108, 22)
+    f.invite:SetPoint("LEFT", f.whisper, "RIGHT", 6, 0)
     f.invite:SetScript("OnClick", function() Invite(f.member) end)
-    f.guildBtn = T:Button(f, "Guild window", 84, 22)
-    f.guildBtn:SetPoint("LEFT", f.invite, "RIGHT", 4, 0)
-    f.guildBtn:SetScript("OnClick", function() BW.Docs.OpenGuildWindow() end)
-    f.guildBtn:SetScript("OnEnter", function(self)
-        GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
-        GameTooltip:AddLine("Blizzard's guild window")
-        GameTooltip:AddLine("Promote, demote and remove members.", 0.8, 0.8, 0.8, true)
-        GameTooltip:Show()
-    end)
-    f.guildBtn:SetScript("OnLeave", GameTooltip_Hide)
 
     -- Beside the Border Watch window: on its right, or its left if there
     -- isn't room on the screen.
@@ -598,18 +588,8 @@ function RS:BuildPage(page)
         BW.db.rosterHideOffline = (not self:GetChecked()) or nil
         page:Refresh()
     end)
-    page.guildBtn = T:Button(page, "Guild window", 100, 22)
-    page.guildBtn:SetPoint("TOPRIGHT", -4, -27)
-    page.guildBtn:SetScript("OnClick", function() BW.Docs.OpenGuildWindow() end)
-    page.guildBtn:SetScript("OnEnter", function(self)
-        GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
-        GameTooltip:AddLine("Blizzard's guild window")
-        GameTooltip:AddLine("Promote, demote, remove and other guild tools.", 0.8, 0.8, 0.8, true)
-        GameTooltip:Show()
-    end)
-    page.guildBtn:SetScript("OnLeave", GameTooltip_Hide)
     page.refreshBtn = T:Button(page, "Refresh", 70, 22)
-    page.refreshBtn:SetPoint("RIGHT", page.guildBtn, "LEFT", -6, 0)
+    page.refreshBtn:SetPoint("TOPRIGHT", -4, -27)
     page.refreshBtn:SetScript("OnClick", function()
         RS.lastRequest = 0
         RequestRoster()

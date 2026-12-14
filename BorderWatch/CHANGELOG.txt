@@ -3,6 +3,13 @@ Guild addon for <Barrens Border Watch> on WoW Forever.
 Newest version first.
 
 ==========================================================================
+v0.9.19
+==========================================================================
+- Roster: the Guild window button is gone from the Roster page and the
+  member panel (open Blizzard's guild window with J). Whisper and Invite
+  share the bottom of the member panel.
+
+==========================================================================
 v0.9.18
 ==========================================================================
 - Roster: the member details window is redesigned after Blizzard's own
