@@ -746,6 +746,131 @@ run("Options: guild window minimized / maximized (Blizzard's own setting)", func
   GetCVar, SetCVar = oldG, oldS
 end)
 
+
+---------------- Customizable ranks (RankSetup + rank editor)
+run("Ranks: starting setup is the example when the guild's ranks match it", function()
+  local RS = BW.RankSetup
+  local cfg = RS:Starting()
+  check(cfg.ranks.Grunt and RS.Has(cfg.officers, "Warlord"), "example not used")
+  check(cfg.order[1] == "Centurion" and cfg.order[2] == "Scout" and cfg.order[3] == "Grunt", "game ranks not first: " .. table.concat(cfg.order, ","))
+  local blank = RS:Starting("blank")
+  check(#blank.order == 3 and next(blank.ranks) == nil, "blank setup not from the game's ranks")
+  check(RS.Has(blank.officers, "Centurion") and not RS.Has(blank.officers, "Grunt"), "blank officers")
+  check(BW.RankConfig.ladder.Grunt and BW.RankConfig.classPaths.HUNTER == "Scout", "example not applied at startup")
+end)
+
+run("Ranks: export / import round trip, and import errors", function()
+  local RS = BW.RankSetup
+  local cfg = RS:Starting("example")
+  local text = RS:Export(cfg)
+  check(text:find("^BorderWatch ranks v1\n"), "header")
+  local back = assert(RS:Import(text))
+  check(RS:Export(back) == text, "round trip changed the text")
+  check(back.ranks.Grunt.reqs[2].type == "check" and back.ranks.Grunt.reqs[2].key == "discord", "check key lost")
+  check(RS.Has(back.officers, "High Centurion"), "officer lost")
+  local own = assert(RS:Import("BorderWatch ranks v1\n# a comment\nrank: Knight | officer\nrank: Squire | next: Knight | classes: warrior, paladin, bogus\nreq: days 14 | Two weeks as Squire\nreq: check dragon | Slay a dragon\nreq: events 3 |"))
+  local sq = own.ranks.Squire
+  check(#sq.classes == 2 and sq.next[1] == "Knight" and sq.reqs[1].days == 14 and sq.reqs[2].key == "dragon", "own setup parsed wrong")
+  check(sq.reqs[3].count == 3 and sq.reqs[3].label == "Events attended: 3", "default label")
+  local _, e1 = RS:Import("rank: X"); check(e1 and e1:find("missing"), tostring(e1))
+  local _, e2 = RS:Import("BorderWatch ranks v1\nreq: days 3 | x"); check(e2 and e2:find("Line 2"), tostring(e2))
+  local _, e3 = RS:Import("BorderWatch ranks v1\nrank: A\nreq: flying 3 | x"); check(e3 and e3:find("unknown"), tostring(e3))
+  local _, e4 = RS:Import("BorderWatch ranks v1\nrank: A\nreq: days lots | x"); check(e4 and e4:find("number"), tostring(e4))
+  local _, e5 = RS:Import("BorderWatch ranks v1\nrank: A\nrank: A"); check(e5 and e5:find("twice"), tostring(e5))
+end)
+
+run("Ranks: saving applies and shares; officers' setups only; can't lock yourself out", function()
+  local RS = BW.RankSetup
+  local sent, restore = Capture()
+  local cfg = assert(RS:Import("BorderWatch ranks v1\nrank: Centurion | officer\nrank: Scout | next: Centurion | classes: HUNTER\nreq: days 10 | Ten days | with a pipe\nrank: Grunt | next: Scout\nreq: joined 2 | Two days"))
+  check(RS:Save(cfg), "save failed")
+  check(sent[1] and sent[1].t == "RC", "not shared")
+  check(not sent[1].data:find("\n") and not sent[1].data:find("|", 1, true), "line breaks or pipes in the message")
+  check(BW.RankConfig.ladder.Scout.reqs[1].days == 10 and BW.RankConfig.classPaths.HUNTER == "Scout", "not applied")
+  check(BW.RankConfig.ladder.Mystic == nil, "old ranks still there")
+  check(BW:IsOfficer() and not BW:IsOfficer("Zug Zug"), "officer ranks")
+  -- the message, as another player receives it
+  local data = sent[1].data
+  local g = BW:GuildDB()
+  local saved = g.rankcfg
+  g.rankcfg = nil
+  restore()
+  -- a member's (non-officer's) setup is ignored
+  local u = BW.ToB36(saved.u + 5)
+  local fake = u .. "~Zug Zug~" .. RS.Pack("BorderWatch ranks v1\nrank: Scout | officer")
+  BW.Comm:Dispatch("RC", "Zug Zug", fake)
+  check(g.rankcfg == nil, "accepted a setup from a member")
+  -- an officer's is taken, newer only
+  BW.Comm:Dispatch("RC", "Aanga Stormbinder", data)
+  check(g.rankcfg and g.rankcfg.ranks.Scout.reqs[1].label == "Ten days with a pipe" and g.rankcfg.u == saved.u, "officer's setup not taken: " .. tostring(g.rankcfg and g.rankcfg.ranks.Scout.reqs[1].label))
+  g.rankcfg = saved; RS:Apply(saved)
+  -- can't save a setup where your own rank stops being an officer rank
+  sent, restore = Capture()
+  local bad = assert(RS:Import("BorderWatch ranks v1\nrank: Warlord | officer\nrank: Centurion"))
+  local oldRank = myRank; myRank = "Centurion"
+  local oldGGI = GetGuildInfo; GetGuildInfo = function() return "Barrens Border Watch", "Centurion", 3 end
+  BW.db.officerRank = 1
+  check(not RS:Save(bad) and #sent == 0, "saved a setup that removes your own officer rank")
+  check(not RS:Save({ order = { "A" }, officers = {}, ranks = {} }), "saved a setup without officer ranks")
+  GetGuildInfo = oldGGI; myRank = oldRank; BW.db.officerRank = 2
+  restore()
+  RS:Save(RS:Starting("example")) -- back to the example for the other tests
+end)
+
+run("Ranks: received setups from officers are imported (escaped text)", function()
+  local RS = BW.RankSetup
+  local text = "BorderWatch ranks v1\nrank: Centurion | officer\nrank: Grunt | next: Scout\nreq: check oath | Swore the oath ~ at night"
+  local packed = RS.Pack(text)
+  check(not packed:find("\n") and not packed:find("~") and RS.Unpack(packed) == text, "pack/unpack")
+end)
+
+run("Ranks: editor opens from Officers > Promotions, edits a working copy, saves", function()
+  local RS = BW.RankSetup
+  BW.UI:ShowPage("officers"); local o = BW.UI._pages.officers; o:ShowView("promos")
+  local pv = o.views.promos
+  check(rawget(pv, "editRanks") and rawget(pv, "members"), "Edit ranks button / members list missing")
+  pv.editRanks:Click()
+  local w = _G.BorderWatchRanksEditor
+  check(w and w._shown, "editor not shown")
+  check(w.selected == "Centurion", "first rank not selected: " .. tostring(w.selected))
+  -- pick Grunt, add a requirement
+  w.selected = "Grunt"; w:Refresh()
+  local before = #w.cfg.ranks.Grunt.reqs
+  w.d.newType = "events"; w.d.amount:SetText("5"); w.d.label:SetText("Five events")
+  w.d.add:Click()
+  check(#w.cfg.ranks.Grunt.reqs == before + 1 and w.cfg.ranks.Grunt.reqs[before + 1].count == 5, "requirement not added")
+  check(#BW.RankConfig.ladder.Grunt.reqs == before, "live setup changed before Save")
+  check(w.dirty, "not marked unsaved")
+  -- check type needs a label; builds a key
+  w.d.newType = "check"; w.d.label:SetText("Bring a fish"); w.d.add:Click()
+  check(w.cfg.ranks.Grunt.reqs[before + 2].key == "bring_a_fish", "check key")
+  -- officer tick and class tick on Scout
+  w.selected = "Scout"; w:Refresh()
+  w.d.classes[1]:SetChecked(true); w.d.classes[1]._scripts.OnClick(w.d.classes[1])
+  check(RS.Has(w.cfg.ranks.Scout.classes, "WARRIOR"), "class tick")
+  local sent, restore = Capture()
+  w.save:Click()
+  restore()
+  check(sent[1] and sent[1].t == "RC" and not w.dirty, "Save didn't share")
+  check(#BW.RankConfig.ladder.Grunt.reqs == before + 2, "saved setup not applied")
+  -- export window shows the text; import replaces the working copy
+  local exportBtn
+  for _, f in ipairs(frames) do if f._text == "Export" and f._scripts and f._scripts.OnClick then exportBtn = f end end
+  exportBtn:Click()
+  local tw = _G.BorderWatchRanksText
+  check(tw._shown and tw.eb._text:find("rank: Grunt"), "export text")
+  w:Hide(); tw:Hide()
+  RS:Save(RS:Starting("example"))
+end)
+
+
+run("Ranks: the example in the README imports", function()
+  local f = assert(io.open(DIR .. "README.md")):read("a")
+  local block = f:match("```\n(BorderWatch ranks v1.-)\n```")
+  local cfg, err = BW.RankSetup:Import(block)
+  check(cfg and #cfg.order == 4 and #cfg.ranks.Member.reqs == 3, tostring(err))
+end)
+
 print(string.format("\n%d passed, %d failed", pass, fail))
 for _, m in ipairs(chat) do if m:find("rror") then print("CHAT:", m) end end
 os.exit(fail==0 and 0 or 1)

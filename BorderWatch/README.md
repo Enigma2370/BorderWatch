@@ -16,7 +16,7 @@ A small guild addon for WoW Forever.
   - **Recruitment**, in two parts:
     - **Shouts**: preset recruitment messages shared among officers, who can add, edit, delete and post them. Post sends the message straight to the channel from your click, like a macro. Each channel has its own 5-minute cooldown, shared across the guild (zone channels count per zone). Pick a channel, then hit Post on a message or Post next message to rotate through them. A reminder pops up on a timer, and when anyone posts, everyone's timer resets.
     - **Welcome**: a shared list of welcome messages. When someone joins, officers get a popup to welcome them in guild chat with the next message ({name} = the new member). Once one officer has welcomed them, everyone else's popup closes. Each officer can turn the popup off.
-  - **Promotions**: a checklist for every member, built from the rank sheet. Officers tick off Discord, council votes and similar items, adjust counters with +/-, and pick a member's path. "Ready only" shows who can be promoted.
+  - **Promotions**: a checklist for every member, built from your guild's rank setup. **Edit ranks...** opens the rank editor (see *Ranks and requirements* below). Officers tick off Discord, council votes and similar items, adjust counters with +/-, and pick a member's path. "Ready only" shows who can be promoted.
   - **Rulebreakers**: log a rule strike against a member (which rule, and what happened; only rules 1-4 can be picked, set in `Ranks.lua`). At 3 strikes Border Watch offers **Remove + blacklist**, which removes them from the guild from your click (like typing /gremove) and adds them to the blacklist. Below, the blacklist: players who aren't welcome back. Officers are warned when one of them joins the guild, is invited, or is on the roster.
   - Strikes and the blacklist travel only over the guild's officer channel, like the Player note, so they never reach a non-officer's computer.
 
@@ -51,7 +51,27 @@ Every guild member needs the addon for syncing to work. The version in the windo
 Everything else that used to be a command is now a button or tick in Options.
 
 ## Ranks and requirements
-Everything comes from `Ranks.lua`: which ranks count as officers, what each rank needs, and which class fits which path. Rank names there must match your in-game rank names exactly. When someone's in-game rank changes, their progress restarts for the new rank on its own.
+Every guild sets up its own ranks in game: **Officers > Promotions > Edit ranks...** (officers only). Your guild's ranks are listed from the game, highest first. For each rank you choose:
+- whether it's an **officer rank** (sees the Officers tab and can change promotions, strikes and so on),
+- which ranks it **can be promoted to** (more than one means members pick a path),
+- which **classes suit it** (optional; used to suggest a path),
+- its **requirements** for the next rank: *days in the guild*, *days at this rank*, *events attended*, *events in a row*, or *officer ticks it off* (anything else: joined the Discord, passed a council vote...). Each gets its own description.
+
+Nothing changes until you press **Save**, which shares the setup with everyone in the guild. **Export** gives the whole setup as text you can copy and share; **Import** takes a setup from another guild. **Start over...** begins again from your guild's own ranks or from the Barrens Border Watch example. A new guild starts with that example if its rank names match it, otherwise with its own ranks and no requirements.
+
+The text format, if you'd rather write a setup by hand (lines starting with # are ignored):
+```
+BorderWatch ranks v1
+rank: Guild Master | officer
+rank: Officer | officer
+rank: Member | next: Officer
+req: days 30 | A month as a Member
+req: events 4 | Attend 4 guild events
+req: check vote | Officers vote yes
+rank: Recruit | next: Member | classes: WARRIOR, PRIEST
+req: joined 7 | A week in the guild
+```
+`req:` lines belong to the rank above them. Strike rules and the strike limit are still set in `Ranks.lua`.
 
 Day counts begin when the addon first sees someone at their current rank, and an asterisk marks them as estimated. Officers can type the real date into "Rank since", or use the +/- buttons on any counter to fix days or events the addon missed. The +/- buttons never change the Rank since date.
 

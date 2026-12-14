@@ -16,6 +16,7 @@ Professions.lua
 Bank.lua
 Recruit.lua
 Promotions.lua
+RankSetup.lua
 Notes.lua
 Secure.lua
 Discipline.lua
@@ -27,5 +28,6 @@ Docs.lua
 UI.lua
 Roster.lua
 Officers.lua
+RanksPage.lua
 EventsPage.lua
 Onboarding.lua

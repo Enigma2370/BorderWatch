@@ -468,13 +468,45 @@ local function BuildRecruitment(view)
     end
 end
 
+-- Promotions: the members list, plus the rank editor (your guild's own
+-- ranks, officer ranks and promotion requirements).
+local function BuildPromotions(v)
+    local L = Lib()
+    local hint = L.Label(v, "", "GameFontDisableSmall")
+    hint:SetPoint("TOPLEFT", 4, -4)
+    hint:SetPoint("RIGHT", v, "RIGHT", -130, 0)
+    hint:SetWordWrap(false)
+    local edit = BW.Theme:Button(v, "Edit ranks...", 120, 20)
+    edit:SetPoint("TOPRIGHT", 0, 0)
+    edit:SetScript("OnClick", function() BW.RanksUI:Open() end)
+    v.editRanks = edit
+    local members = CreateFrame("Frame", nil, v)
+    members:SetPoint("TOPLEFT", 0, -26)
+    members:SetPoint("BOTTOMRIGHT")
+    L.BuildMembersView(members, members)
+    v.members = members
+    function v:Refresh()
+        local RS = BW.RankSetup
+        local cfg = RS:Setup()
+        local n = 0
+        for _, r in pairs(cfg and cfg.ranks or {}) do n = n + #(r.reqs or {}) end
+        if cfg and (cfg.u or 0) > 0 then
+            hint:SetText(string.format("%d ranks, %d requirements. Last changed by %s, %s.",
+                #(cfg.order or {}), n, BW:Short(cfg.by or "?"), BW.Ago(cfg.u)))
+        else
+            hint:SetText("Using a starting setup. Press Edit ranks to set up your guild's ranks and requirements.")
+        end
+        members:Refresh()
+    end
+end
+
 -- Officers tab: Recruitment (Shouts + Welcome), Promotions, Rulebreakers.
 function O:BuildPage(page)
     local L = Lib()
     local views, tabs, current = {}, {}, "recruit"
     local defs = {
         { key = "recruit", label = "Recruitment", build = BuildRecruitment },
-        { key = "promos", label = "Promotions", build = function(v) L.BuildMembersView(v, v) end },
+        { key = "promos", label = "Promotions", build = BuildPromotions },
         { key = "discipline", label = "Rulebreakers", build = BuildDiscipline },
     }
     local w = 182
@@ -504,7 +536,7 @@ function O:BuildPage(page)
     end
 end
 
-for _, msg in ipairs({ "STRIKES_CHANGED", "WELCOME_CHANGED", "RECRUIT_CHANGED", "PROMOS_CHANGED" }) do
+for _, msg in ipairs({ "STRIKES_CHANGED", "WELCOME_CHANGED", "RECRUIT_CHANGED", "PROMOS_CHANGED", "RANKS_CHANGED" }) do
     BW:Listen(msg, function() BW:Debounce("uirefresh", 0.2, function() BW.UI:Refresh() end) end)
 end
 

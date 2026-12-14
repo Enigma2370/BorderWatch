@@ -1454,7 +1454,7 @@ local function BuildMembersView(page, view)
         local options = p.cfg and p.cfg.next or {}
         local goalText = rec.target or (#options == 1 and options[1]) or nil
         local canPick = #options > 1 and (officer or selected == me)
-        local fits = (p.rank == "Grunt" or #options > 1) and Pr:SuggestedPath(selected) or nil
+        local fits = #options > 1 and Pr:SuggestedPath(selected, options) or nil
         if #options > 1 then
             d.goal:SetText("Promotion path: " .. (goalText and ("|cff4fc3f7" .. goalText .. "|r")
                 or "|cffff9933not chosen yet|r") ..

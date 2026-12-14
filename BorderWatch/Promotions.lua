@@ -136,9 +136,18 @@ function Pr:ClassesFor(rank)
     return out
 end
 
-function Pr:SuggestedPath(name)
+-- The ranks that suit this member's class ("Scout / Mystic"); with options,
+-- only those among the ranks they can be promoted to next.
+function Pr:SuggestedPath(name, options)
     local r = BW.roster[name]
-    return r and r.classFile and BW.RankConfig.classPaths[r.classFile]
+    local paths = r and r.classFile and BW.RankConfig.classPaths[r.classFile]
+    if not paths or not options then return paths end
+    local out = {}
+    for part in tostring(paths):gmatch("[^/]+") do
+        part = part:gsub("^%s+", ""):gsub("%s+$", "")
+        for _, o in ipairs(options) do if o == part then out[#out + 1] = part end end
+    end
+    return #out > 0 and table.concat(out, " / ") or nil
 end
 
 ---------------------------------------------------------------------------

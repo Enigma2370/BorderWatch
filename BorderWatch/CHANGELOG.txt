@@ -3,6 +3,34 @@ Guild addon for <Barrens Border Watch> on WoW Forever.
 Newest version first.
 
 ==========================================================================
+v0.9.24
+==========================================================================
+- Promotions are now fully customizable, so any guild can use Border
+  Watch with its own ranks. Officers > Promotions > Edit ranks opens the
+  rank editor:
+  - Your guild's ranks are listed from the game, highest first.
+  - For each rank: whether it's an officer rank, which ranks it can be
+    promoted to, which classes suit it (used to suggest a path), and its
+    requirements for the next rank.
+  - Requirement types: days in the guild, days at this rank, events
+    attended, events in a row, and "officer ticks it off" (anything you
+    like: joined the Discord, passed a council vote, ...). Each has its
+    own description, and they can be reordered or removed.
+  - Changes are only made when you press Save; saving shares the setup
+    with the whole guild (only officers' setups are accepted).
+  - Export gives the setup as plain text to copy and share; Import takes
+    one from another guild (or one you edited by hand).
+  - Start over: begin again from your guild's own ranks, or from the
+    Barrens Border Watch example.
+- New guilds start with the Barrens Border Watch example when their rank
+  names match it, otherwise with their own ranks (the top ranks as
+  officer ranks) and no requirements.
+- You can't save a setup that takes away your own officer rank, or one
+  with no officer ranks at all.
+- Path suggestions only name ranks the member can actually be promoted
+  to next.
+
+==========================================================================
 v0.9.23
 ==========================================================================
 - Options > Appearance: Guild window size, Minimized or Maximized. It's
