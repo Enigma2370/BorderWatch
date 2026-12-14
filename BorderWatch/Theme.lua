@@ -43,6 +43,36 @@ function T:Panel(f, alpha, strong)
     end
 end
 
+-- Show a scroll frame's scroll bar only when there's something to scroll.
+local function FindScrollBar(sf)
+    local bar = rawget(sf, "ScrollBar")
+    if not bar and sf.GetName and sf:GetName() then bar = _G[sf:GetName() .. "ScrollBar"] end
+    if not bar and sf.GetChildren then
+        for _, c in ipairs({ sf:GetChildren() }) do
+            if c.GetObjectType and c:GetObjectType() == "Slider" then bar = c break end
+        end
+    end
+    return bar
+end
+
+function T:AutoHideScrollBar(sf)
+    local bar = FindScrollBar(sf)
+    if not bar then return end
+    local function Update()
+        if (sf:GetVerticalScrollRange() or 0) > 0.5 then
+            bar:Show()
+        else
+            bar:Hide()
+            if (sf:GetVerticalScroll() or 0) > 0 then sf:SetVerticalScroll(0) end
+        end
+    end
+    -- runs after the template's own handler, so it has the last word
+    sf:HookScript("OnScrollRangeChanged", Update)
+    sf:HookScript("OnShow", Update)
+    sf.UpdateScrollBar = Update
+    Update()
+end
+
 function T:Button(parent, text, w, h)
     local b
     if self:IsDark() then

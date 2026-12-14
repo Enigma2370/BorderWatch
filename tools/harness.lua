@@ -861,6 +861,30 @@ end)
 
 
 
+
+run("Scroll bars: shown only when there's something to scroll", function()
+  local sf = CreateFrame("ScrollFrame")
+  local bar = CreateFrame("Slider"); bar._shown = true
+  sf.ScrollBar = bar
+  local range, pos = 0, 0
+  sf.GetVerticalScrollRange = function() return range end
+  sf.GetVerticalScroll = function() return pos end
+  sf.SetVerticalScroll = function(_, v) pos = v end
+  BW.Theme:AutoHideScrollBar(sf)
+  check(bar._shown == false, "bar shown with nothing to scroll")
+  range = 120; sf._scripts.OnScrollRangeChanged(sf, 0, range)
+  check(bar._shown == true, "bar hidden when the content scrolls")
+  pos = 80; range = 0; sf._scripts.OnScrollRangeChanged(sf, 0, range)
+  check(bar._shown == false and pos == 0, "bar not hidden / not scrolled back to the top")
+  -- every scroll frame in the addon uses it
+  for _, f in ipairs({ "UI.lua", "Roster.lua" }) do
+    local src = assert(io.open(DIR .. f)):read("a")
+    local made = select(2, src:gsub('CreateFrame%("ScrollFrame"', ""))
+    local hooked = select(2, src:gsub("AutoHideScrollBar%(", ""))
+    check(made == hooked, f .. ": " .. made .. " scroll frames, " .. hooked .. " auto-hidden")
+  end
+end)
+
 print(string.format("\n%d passed, %d failed", pass, fail))
 for _, m in ipairs(chat) do if m:find("rror") then print("CHAT:", m) end end
 os.exit(fail==0 and 0 or 1)

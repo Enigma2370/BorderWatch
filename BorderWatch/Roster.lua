@@ -627,6 +627,7 @@ function RS:BuildPage(page)
 
     -- the list
     local scroll = CreateFrame("ScrollFrame", nil, page, "UIPanelScrollFrameTemplate")
+    BW.Theme:AutoHideScrollBar(scroll)
     scroll:SetPoint("TOPLEFT", 0, -78)
     scroll:SetPoint("BOTTOMRIGHT", -26, 0)
     local child = CreateFrame("Frame", nil, scroll)

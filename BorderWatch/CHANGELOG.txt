@@ -3,6 +3,13 @@ Guild addon for <Barrens Border Watch> on WoW Forever.
 Newest version first.
 
 ==========================================================================
+v0.9.26
+==========================================================================
+- Scroll bars only show when there's something to scroll (Roster,
+  member lists, Recruitment messages, Home and Events text, the page
+  editor, ...). They appear as soon as the content grows past the box.
+
+==========================================================================
 v0.9.25
 ==========================================================================
 - Rank editor: Export and Import are gone (too much). Set up ranks with
