@@ -2281,6 +2281,11 @@ local function BuildSettings(page)
     local reset = T:Button(page, "Reset position", 116, 22)
     reset:SetPoint("LEFT", test, "RIGHT", 6, 0)
     reset:SetScript("OnClick", function() BW.Notify:ResetPosition() end)
+    ticks[#ticks + 1] = Tick(page, "Tell me in chat when a newer version is out", L, -326,
+        function() return BW:UpdateNoticeOn() end, function(v)
+            BW.db.updateNotice = v
+            if v then BW:AnnounceUpdate(true) end
+        end)
 
     ---------------- right column
     page.officerHead = Section(page, "Officers", R2, -4)
