@@ -934,6 +934,63 @@ run("Updates: chat notice for a newer version, remembered, replies to older hell
   BW.db.updateNotice = nil
 end)
 
+---------------- Guild map (Map.lua): OpenMap's location messages
+run("Map: shares your place as OpenMap L1 on GUILD, L0 in an instance, nothing with OpenMap", function()
+  local M = BW.Map
+  strsplit = strsplit or function(sep, str, n)
+    local out, start = {}, 1
+    while true do
+      if n and #out == n - 1 then out[#out+1] = str:sub(start) break end
+      local i = str:find(sep, start, true)
+      if not i then out[#out+1] = str:sub(start) break end
+      out[#out+1] = str:sub(start, i - 1); start = i + 1
+    end
+    return table.unpack(out)
+  end
+  C_Map = { GetBestMapForUnit=function() return 1413 end,
+    GetPlayerMapPosition=function() return { x=0.5, y=0.25 } end,
+    GetMapRectOnMap=function(m, top) if m==1413 and top==1414 then return 0.4, 0.6, 0.5, 0.7 end end,
+    GetMapInfo=function() return { name="The Barrens" } end }
+  UnitClass=function() return "Shaman", "SHAMAN" end; UnitLevel=function() return 60 end
+  IsInGroup=function() return false end
+  local sent, old = {}, C_ChatInfo.SendAddonMessage
+  C_ChatInfo.SendAddonMessage = function(prefix, msg, chan) sent[#sent+1] = prefix.."|"..chan.."|"..msg end
+  M:Tick()
+  check(sent[1] == "OpenMapLoc|GUILD|L1\t1413\t0.5000\t0.2500\tSHAMAN\t60", tostring(sent[1]))
+  M:Tick(); check(#sent == 1, "sent again too soon")
+  IsInInstance=function() return true end
+  M:Tick(); check(sent[2] == "OpenMapLoc|GUILD|L0", tostring(sent[2]))
+  M:Tick(); check(#sent == 2, "L0 repeated")
+  IsInInstance=function() return false end
+  BW.db.mapShare = false; M:Tick(); check(#sent == 2, "shared while turned off")
+  BW.db.mapShare = nil
+  OpenMapAPI = {}; M:Tick(); check(#sent == 2, "shared while OpenMap is loaded"); OpenMapAPI = nil
+  C_ChatInfo.SendAddonMessage = old
+end)
+run("Map: hears guildmates (OpenMap or Border Watch) and draws them on Blizzard's map", function()
+  local M = BW.Map
+  local function Msg(text, from, chan) core._scripts.OnEvent(core, "CHAT_MSG_ADDON", "OpenMapLoc", text, chan or "GUILD", from) end
+  Msg("L1\t1413\t0.3\t0.4\tMAGE\t12", "Moist Fleeb")
+  Msg("L1\t1413\t0.1\t0.1\tSHAMAN\t60", "Aanga Stormbinder")        -- you: ignored
+  Msg("L1\t1413\t0.2\t0.2\tHUNTER\t33", "Zug Zug", "WHISPER")        -- guild only
+  Msg("L1\t1413\t1.5\t0.2\tHUNTER\t33", "Zug Zug")                   -- off the map: ignored
+  local live = M:Sharing()
+  check(#live == 1 and live[1].name == "Moist Fleeb" and live[1].info.class == "MAGE", "live "..#live)
+  local canvas = Stub()
+  WorldMapFrame = Stub(); WorldMapFrame._shown = true
+  WorldMapFrame.GetCanvas = function() return canvas end
+  WorldMapFrame.GetMapID = function() return 1414 end
+  check(M:Redraw() == 1, "dot not drawn on the continent")
+  check(select(2, M.Project(1413, 0.5, 0.5, 1414)) == 0.6, "projection")
+  check(M.Project(1413, 0.5, 0.5, 9999) == nil, "projected onto an unrelated map")
+  BW.db.mapShow = false; check(M:Redraw() == 0, "drawn while turned off"); BW.db.mapShow = nil
+  OpenMapAPI = {}; check(M:Redraw() == 0, "drawn over OpenMap"); OpenMapAPI = nil
+  check(M:StatusText():find("1 guildmate"), M:StatusText())
+  Msg("L0", "Moist Fleeb")
+  check(#M:Sharing() == 0 and M:Redraw() == 0, "L0 didn't clear the dot")
+  WorldMapFrame = nil
+end)
+
 print(string.format("\n%d passed, %d failed", pass, fail))
 for _, m in ipairs(chat) do if m:find("rror") then print("CHAT:", m) end end
 os.exit(fail==0 and 0 or 1)

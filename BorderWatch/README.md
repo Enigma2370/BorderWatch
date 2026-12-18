@@ -32,6 +32,7 @@ Click the **Options** button in the title bar, or type `/bbw options`. Everythin
 - **Sync**: **Sync now** (once every 2 minutes; automatic syncing is not limited), **Ping guild** to see who has Border Watch.
 - **Notifications**: size, **Unlock position** (shows the anchor so you can drag notifications into place; press again to lock), test, reset position, and **Tell me in chat when a newer version is out** (on by default: Border Watch compares versions with guildmates' addons and reminds you in chat each login until you update).
 - **Officers** (officers only): bank request popup, recruitment reminders, and a backup "ranks 0 to N count as officers" setting.
+- **Guild map**: **Share my position with the guild** and **Show guildmates on the world map** (both on by default). Guildmates show as class-coloured dots on the world map, with name, level, rank and zone on hover. Your position is sent only to your guild, every 10 seconds while you move, and never from inside a dungeon, raid or battleground. It uses OpenMap's location messages, so Border Watch and OpenMap users see each other. If you have OpenMap installed, OpenMap does the sharing (its own "Share where you are" setting) and the drawing, and these two settings do nothing.
 - **Help and troubleshooting**: replay the tour, sync status, calendar check, last bank scan, reset profession data.
 
 ## Install

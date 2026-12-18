@@ -25,6 +25,7 @@ Calendar.lua
 Events.lua
 Cooldowns.lua
 Docs.lua
+Map.lua
 UI.lua
 Roster.lua
 Officers.lua
