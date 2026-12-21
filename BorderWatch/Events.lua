@@ -57,6 +57,8 @@ local function Unesc(s)
     end))
 end
 -- What people type: no colour codes or links; trimmed; capped.
+E.MAX_TEXT = 2000 -- longest template description / event details
+
 function E.CleanText(s, max, multiline)
     s = tostring(s or ""):gsub("|", "/")
     if not multiline then s = s:gsub("[\r\n]", " ") end
@@ -180,7 +182,7 @@ function E:SaveTemplate(t)
         id = t.id or NewID(), name = E.CleanText(t.name, 60), kind = E.CleanText(t.kind, 30),
         length = E.CleanText(t.length, 20), order = order,
         location = E.CleanText(t.location, 80), notes = E.CleanText(t.notes, 120),
-        about = E.CleanText(t.about, 1000, true), u = now, by = BW:Me(),
+        about = E.CleanText(t.about, E.MAX_TEXT, true), u = now, by = BW:Me(),
     }
     if rec.name == "" then BW:Print("Give the template a name.") return end
     store[rec.id] = rec
@@ -270,7 +272,7 @@ function E:SaveEvent(e)
         id = e.id or NewID(), tid = tpl and tpl.id or nil,
         title = E.CleanText(e.title ~= "" and e.title or (tpl and tpl.name) or "", 60),
         t = tonumber(e.t), location = E.CleanText(e.location, 80), host = E.CleanText(e.host, 60),
-        details = E.CleanText(e.details, 1000, true), u = time(), by = (old and old.by) or BW:Me(),
+        details = E.CleanText(e.details, E.MAX_TEXT, true), u = time(), by = (old and old.by) or BW:Me(),
         cancelled = e.cancelled or nil,
     }
     if rec.title == "" then BW:Print("Give the event a name.") return end

@@ -1277,6 +1277,7 @@ local function OpenNotes(member) BW.Notes:Edit(member) end
 UI.OpenNotes = OpenNotes -- (the Roster pop-out has a button for it)
 -- shared building blocks for pages built in other files (Officers.lua)
 UI.lib = { Label = Label, MakeList = MakeList, Dropdown = Dropdown, BuildRecruit = BuildRecruit }
+-- (HtmlBox, FormatBar and ScrollEdit are added to UI.lib further down)
 
 ---------------------------------------------------------------------------
 -- Promotions page: Members / Events / Player notes
@@ -1816,23 +1817,33 @@ local function TextBox(parent, font)
 end
 
 -- Scrollable formatted text (headings, colours) using WoW's SimpleHTML.
-local function HtmlBox(parent)
+-- opts.bare: no panel behind it (for use inside another panel);
+-- opts.font: body text font (default GameFontHighlight);
+-- opts.escape: show "|" typed by players as "|" (not as a colour code).
+local function HtmlBox(parent, opts)
+    opts = opts or {}
     local box = CreateFrame("Frame", nil, parent, "BackdropTemplate")
-    BW.Theme:Panel(box, 0.35)
+    if not opts.bare then BW.Theme:Panel(box, 0.35) end
+    local inset = opts.bare and 0 or 10
     local sf = CreateFrame("ScrollFrame", nil, box, "UIPanelScrollFrameTemplate")
     BW.Theme:AutoHideScrollBar(sf)
-    sf:SetPoint("TOPLEFT", 10, -10)
-    sf:SetPoint("BOTTOMRIGHT", -28, 10)
+    sf:SetPoint("TOPLEFT", inset, -inset)
+    sf:SetPoint("BOTTOMRIGHT", -(inset + 18), inset)
+    local function Prep(text)
+        text = text or ""
+        if opts.escape then text = text:gsub("|", "||") end
+        return text
+    end
     local ok, html = pcall(CreateFrame, "SimpleHTML", nil, sf)
     if not ok or not html or not html.SetFontObject then
         -- no SimpleHTML: plain text with colours
-        local plain = TextBox(parent, "GameFontHighlight")
-        function plain:SetDoc(text) self:SetText(BW.Docs.ToPlain(text)) end
+        local plain = TextBox(parent, opts.font or "GameFontHighlight")
+        function plain:SetDoc(text) self:SetText(BW.Docs.ToPlain(Prep(text))) end
         box:Hide()
         return plain
     end
     html:SetSize(600, 10)
-    html:SetFontObject("p", GameFontHighlight)
+    html:SetFontObject("p", opts.font and _G[opts.font] or GameFontHighlight)
     html:SetFontObject("h1", GameFontNormalHuge or GameFontNormalLarge)
     html:SetFontObject("h2", GameFontNormalLarge)
     html:SetFontObject("h3", GameFontNormal)
@@ -1851,11 +1862,99 @@ local function HtmlBox(parent)
         Render() -- re-wrap at the new width
     end)
     function box:SetDoc(text)
-        current = text or ""
+        current = Prep(text)
+        sf:SetVerticalScroll(0)
         Render()
     end
+    box.scroll, box.html = sf, html
     return box
 end
+
+-- Formatting buttons that put tags into an edit box (Home pages, events).
+-- getEditBox() returns the box to type into. Returns the bar (24 high).
+local FORMAT_TOOLS = {
+    { "H1", "# ", "" }, { "H2", "## ", "" }, { "Gold", "[b]", "[/b]" }, { "Grey", "[i]", "[/i]" },
+    { "Red", "[color=red]", "[/color]" }, { "Green", "[color=green]", "[/color]" },
+    { "Blue", "[color=cyan]", "[/color]" }, { "Center", "[center]", "[/center]" }, { "Bullet", "- ", "" },
+}
+local function FormatBar(parent, getEditBox, buttonWidth)
+    local bar = CreateFrame("Frame", nil, parent)
+    bar:SetHeight(24)
+    local w = buttonWidth or 52
+    local x = 0
+    bar.buttons = {}
+    for _, t in ipairs(FORMAT_TOOLS) do
+        local b = BW.Theme:Button(bar, t[1], w, 20)
+        b:SetPoint("LEFT", x, 0)
+        x = x + w + 4
+        b:SetScript("OnClick", function()
+            local eb = getEditBox()
+            if not eb then return end
+            eb:SetFocus()
+            eb:Insert(t[2] .. t[3])
+            -- put the cursor between the tags
+            if t[3] ~= "" and eb.GetCursorPosition then
+                eb:SetCursorPosition(eb:GetCursorPosition() - #t[3])
+            end
+        end)
+        bar.buttons[#bar.buttons + 1] = b
+    end
+    local help = Label(bar, "?", "GameFontNormal")
+    help:SetPoint("LEFT", x + 4, 0)
+    bar.width = x + 20
+    local helpHit = CreateFrame("Frame", nil, bar)
+    helpHit:SetPoint("TOPLEFT", help, "TOPLEFT", -4, 4)
+    helpHit:SetPoint("BOTTOMRIGHT", help, "BOTTOMRIGHT", 4, -4)
+    helpHit:EnableMouse(true)
+    helpHit:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
+        GameTooltip:AddLine("Formatting")
+        for _, l in ipairs({
+            "# Heading     ## Subheading     ### Small heading",
+            "[b]gold text[/b]     [i]grey text[/i]",
+            "[color=red]text[/color]  (red, green, blue, cyan, gold, orange,",
+            "   purple, grey, class names, or #rrggbb)",
+            "[center]a centred line[/center]",
+            "- bullet point", }) do
+            GameTooltip:AddLine(l, 1, 1, 1)
+        end
+        GameTooltip:Show()
+    end)
+    helpHit:SetScript("OnLeave", GameTooltip_Hide)
+    bar.help = helpHit
+    return bar
+end
+
+-- A multi-line edit box that scrolls (with a scroll bar only when needed).
+local function ScrollEdit(parent, maxLetters)
+    local box = CreateFrame("Frame", nil, parent, "BackdropTemplate")
+    BW.Theme:Panel(box, 0.6)
+    local sf = CreateFrame("ScrollFrame", nil, box, "UIPanelScrollFrameTemplate")
+    BW.Theme:AutoHideScrollBar(sf)
+    sf:SetPoint("TOPLEFT", 6, -6)
+    sf:SetPoint("BOTTOMRIGHT", -26, 6)
+    local eb = CreateFrame("EditBox", nil, sf)
+    eb:SetMultiLine(true)
+    eb:SetAutoFocus(false)
+    eb:SetFontObject(ChatFontNormal)
+    eb:SetMaxLetters(maxLetters or 1000)
+    eb:SetWidth(400)
+    eb:SetScript("OnEscapePressed", eb.ClearFocus)
+    -- keep the cursor in view while typing
+    eb:SetScript("OnCursorChanged", function(self, _, y, _, h)
+        local top, height = sf:GetVerticalScroll(), sf:GetHeight()
+        y = -(y or 0)
+        if y < top then sf:SetVerticalScroll(y)
+        elseif y + (h or 14) > top + height then sf:SetVerticalScroll(y + (h or 14) - height) end
+    end)
+    sf:SetScrollChild(eb)
+    sf:SetScript("OnSizeChanged", function(_, w) eb:SetWidth(math.max(50, w or 400)) end)
+    box:EnableMouse(true)
+    box:SetScript("OnMouseDown", function() eb:SetFocus() end)
+    box.eb, box.scroll = eb, sf
+    return box
+end
+UI.lib.HtmlBox, UI.lib.FormatBar, UI.lib.ScrollEdit = HtmlBox, FormatBar, ScrollEdit
 
 local function SectionTitle(parent, text)
     return Label(parent, text, "GameFontNormal")
@@ -2023,50 +2122,10 @@ local function BuildDocView(key, title)
         bar:SetPoint("RIGHT")
         bar:SetHeight(24)
         bar:Hide()
-        local tools = {
-            { "H1", "# ", "" }, { "H2", "## ", "" }, { "Gold", "[b]", "[/b]" }, { "Grey", "[i]", "[/i]" },
-            { "Red", "[color=red]", "[/color]" }, { "Green", "[color=green]", "[/color]" },
-            { "Blue", "[color=cyan]", "[/color]" }, { "Center", "[center]", "[/center]" }, { "Bullet", "- ", "" },
-        }
-        local x = 0
         local editBox -- set below
-        for _, t in ipairs(tools) do
-            local b = BW.Theme:Button(bar, t[1], 52, 20)
-            b:SetPoint("LEFT", x, 0)
-            x = x + 56
-            b:SetScript("OnClick", function()
-                if not editBox then return end
-                editBox:SetFocus()
-                editBox:Insert(t[2] .. t[3])
-                -- put the cursor between the tags
-                if t[3] ~= "" and editBox.GetCursorPosition then
-                    editBox:SetCursorPosition(editBox:GetCursorPosition() - #t[3])
-                end
-            end)
-        end
-        local help = Label(bar, "", "GameFontDisableSmall")
-        help:SetPoint("LEFT", x + 6, 0)
-        help:SetPoint("RIGHT", 0, 0)
-        help:SetWordWrap(false)
-        help:SetText("Hover for help")
-        local helpHit = CreateFrame("Frame", nil, bar)
-        helpHit:SetAllPoints(help)
-        helpHit:EnableMouse(true)
-        helpHit:SetScript("OnEnter", function(self)
-            GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
-            GameTooltip:AddLine("Formatting")
-            for _, l in ipairs({
-                "# Heading     ## Subheading     ### Small heading",
-                "[b]gold text[/b]     [i]grey text[/i]",
-                "[color=red]text[/color]  (red, green, blue, cyan, gold, orange,",
-                "   purple, grey, class names, or #rrggbb)",
-                "[center]a centred line[/center]",
-                "- bullet point", }) do
-                GameTooltip:AddLine(l, 1, 1, 1)
-            end
-            GameTooltip:Show()
-        end)
-        helpHit:SetScript("OnLeave", GameTooltip_Hide)
+        local fbar = FormatBar(bar, function() return editBox end)
+        fbar:SetPoint("TOPLEFT")
+        fbar:SetPoint("RIGHT")
 
         local box = CreateFrame("Frame", nil, view, "BackdropTemplate")
         BW.Theme:Panel(box, 0.6)
