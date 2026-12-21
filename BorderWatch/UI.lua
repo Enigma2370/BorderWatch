@@ -2349,10 +2349,24 @@ local function BuildSettings(page)
     local cal = Small("Check calendar", 116, function() BW.Calendar:PrintStatus() end, status)
     Small("Last bank scan", 110, function() BW.Bank:PrintVaultLog() end, cal)
     local resetProfs = Small("Reset profession data", 170, function() StaticPopup_Show("BORDERWATCH_RESETPROFS") end, nil, nil, -274)
+    -- Guild map: share your position / show guildmates (Map.lua)
+    page.mapHead = Section(page, "Guild map", R2, -310)
+    page.mapShare = Tick(page, "Share my position with the guild", R2, -332,
+        function() return BW.Map:ShareOn() end, function(v) BW.db.mapShare = v end)
+    page.mapShow = Tick(page, "Show guildmates on the world map", R2, -356,
+        function() return BW.Map:ShowOn() end, function(v) BW.db.mapShow = v end)
+    ticks[#ticks + 1] = page.mapShare
+    ticks[#ticks + 1] = page.mapShow
+    page.mapInfo = Label(page, "", "GameFontDisableSmall")
+    page.mapInfo:SetPoint("TOPLEFT", R2 + 2, -384)
+    page.mapInfo:SetWidth(350)
+    page.mapInfo:SetJustifyH("LEFT")
+
     function page:PlaceLower(up)
-        local function At(w, y) w:ClearAllPoints(); w:SetPoint("TOPLEFT", R2, y + up) end
+        local function At(w, y, dx) w:ClearAllPoints(); w:SetPoint("TOPLEFT", R2 + (dx or 0), y + up) end
         At(self.helpHead, -116); At(self.tour, -138)
         At(self.troubleHead, -220); At(status, -244); At(resetProfs, -274)
+        At(self.mapHead, -310); At(self.mapShare, -332, -4); At(self.mapShow, -356, -4); At(self.mapInfo, -384, 2)
     end
 
     function page:Refresh()
@@ -2365,6 +2379,10 @@ local function BuildSettings(page)
         for _, cb in ipairs(self.officerTicks) do cb:SetShown(officer); cb.label:SetShown(officer) end
         for _, w in ipairs(self.officerParts) do w:SetShown(officer) end
         self:PlaceLower(officer and 0 or 112)
+        local openMap = BW.Map.OpenMapLoaded()
+        self.mapShare:SetEnabled(not openMap)
+        self.mapShow:SetEnabled(not openMap)
+        self.mapInfo:SetText(BW.Map:StatusText())
         self.unlock:SetText(BW.Notify:Settings().unlocked and "Lock position" or "Unlock position")
         local known = GetCVar and GetCVar("miniCommunitiesFrame") ~= nil
         self.gwSize:SetEnabled(known)
