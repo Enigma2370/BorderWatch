@@ -23,7 +23,11 @@ local STILL_EVERY = 60      -- ... and while standing still
 M.GONE_AFTER = 150          -- seconds without word before a dot goes
 local MOVED = 0.002         -- a move this small on a zone's map isn't one
 local DRAW_EVERY = 0.25     -- seconds between redraws while the map is open
-local PIN_SIZE = 16
+local PIN_SIZE = 12         -- the coloured dot
+local RING = 1.5            -- dark outline around it, so it shows on any map
+-- Blizzard's round portrait mask: a smooth white disc. Used as a mask over
+-- flat colour, so the dot has no shading or texture, just a clean circle.
+local CIRCLE = "Interface\\CHARACTERFRAME\\TempPortraitAlphaMask"
 
 M.live = {}                 -- [name] = { map, x, y, class, level, at }
 local last = { at = -math.huge }
@@ -181,10 +185,20 @@ local function Pin(i, canvas)
     if pin and pin:GetParent() ~= canvas then pin:SetParent(canvas) end
     if not pin then
         pin = CreateFrame("Frame", nil, canvas)
-        pin:SetSize(PIN_SIZE, PIN_SIZE)
-        pin.icon = pin:CreateTexture(nil, "OVERLAY")
-        pin.icon:SetAllPoints()
-        pin.icon:SetTexture("Interface\\WorldMap\\WorldMapPartyIcon")
+        pin:SetSize(PIN_SIZE + RING * 2, PIN_SIZE + RING * 2)
+        local function Disc(layer, sub, inset)
+            local t = pin:CreateTexture(nil, layer, nil, sub)
+            t:SetPoint("TOPLEFT", inset, -inset)
+            t:SetPoint("BOTTOMRIGHT", -inset, inset)
+            local mask = pin:CreateMaskTexture()
+            mask:SetTexture(CIRCLE, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+            mask:SetAllPoints(t)
+            t:AddMaskTexture(mask)
+            return t
+        end
+        pin.ring = Disc("ARTWORK", 0, 0)
+        pin.ring:SetColorTexture(0, 0, 0, 0.85)
+        pin.icon = Disc("ARTWORK", 1, RING)
         pin:EnableMouse(true)
         pin:SetScript("OnEnter", PinEnter)
         pin:SetScript("OnLeave", GameTooltip_Hide)
@@ -222,7 +236,8 @@ function M:Redraw()
                 local pin = Pin(used, canvas)
                 local r = BW.roster[e.name]
                 pin.who = e.name
-                pin.icon:SetVertexColor(ClassRGB(p.class or (r and r.classFile)))
+                local cr, cg, cb = ClassRGB(p.class or (r and r.classFile))
+                pin.icon:SetColorTexture(cr, cg, cb, 1)
                 pin:SetScale(scale)
                 pin:SetFrameLevel(level)
                 pin:ClearAllPoints()
