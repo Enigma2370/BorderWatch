@@ -3,6 +3,15 @@ Guild addon for <Barrens Border Watch> on WoW Forever.
 Newest version first.
 
 ==========================================================================
+v0.9.30
+==========================================================================
+- New: Border Watch Updater for Windows (BorderWatchUpdater.exe on the
+  release page). Run it to install or update Border Watch: it finds your
+  AddOns folder, shows your version against the latest one and what's
+  new, and can restore or delete the backup copy or uninstall. Your
+  settings are never touched. No changes to the addon itself.
+
+==========================================================================
 v0.9.29
 ==========================================================================
 - Fixed: Lua errors from Cooldowns.lua in combat ("attempt to compare
