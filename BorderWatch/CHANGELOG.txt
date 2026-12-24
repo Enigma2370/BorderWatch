@@ -3,6 +3,25 @@ Guild addon for <Barrens Border Watch> on WoW Forever.
 Newest version first.
 
 ==========================================================================
+v0.9.28
+==========================================================================
+- Events > Information: the description is shown in full. Long ones
+  scroll (the scroll bar only shows when needed) instead of being cut
+  off after nine lines. The same for an event's details on Upcoming,
+  where the sign-up buttons and who's going now sit at the bottom.
+- Formatting for event descriptions and details, the same as the Home
+  pages: headings (# and ##), gold and grey text, red / green / blue
+  (or any colour, class name or #rrggbb), centred lines and bullets.
+  The template and event editors have a row of buttons for these, and
+  "?" shows the codes.
+- The editors' text boxes scroll, so long text no longer runs out of
+  the box, and descriptions can be up to 2000 letters (was 1000).
+- Guild map (by Moistfleeb): guildmates show as class-coloured dots on
+  the world map, and Border Watch and OpenMap users see each other.
+  When OpenMap is installed it takes over. Options > Guild map has the
+  switches.
+
+==========================================================================
 v0.9.27
 ==========================================================================
 - Update notice: Border Watch compares its version with your guildmates'

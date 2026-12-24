@@ -37,20 +37,15 @@ end
 
 -- A boxed multi-line text input.
 local function MultiBox(parent, maxLetters)
-    local box = CreateFrame("Frame", nil, parent, "BackdropTemplate")
-    BW.Theme:Panel(box, 0.6)
-    local eb = CreateFrame("EditBox", nil, box)
-    eb:SetMultiLine(true)
-    eb:SetAutoFocus(false)
-    eb:SetFontObject(ChatFontNormal)
-    eb:SetMaxLetters(maxLetters or 1000)
-    eb:SetPoint("TOPLEFT", 6, -6)
-    eb:SetPoint("BOTTOMRIGHT", -6, 6)
-    eb:SetScript("OnEscapePressed", eb.ClearFocus)
-    box:EnableMouse(true)
-    box:SetScript("OnMouseDown", function() eb:SetFocus() end)
-    box.eb = eb
-    return box
+    return Lib().ScrollEdit(parent, maxLetters)
+end
+
+-- Formatting buttons above a description box.
+local function Formatting(f, box, y)
+    local bar = Lib().FormatBar(f, function() return box.eb end, 48)
+    bar:SetPoint("TOPLEFT", 16, y)
+    bar:SetPoint("RIGHT", -14, 0)
+    return bar
 end
 
 local function Field(f, text, y, w, maxLetters)
@@ -68,7 +63,7 @@ local evEditor
 function EU:EditEvent(e, tid)
     local E = BW.Events
     if not evEditor then
-        local f = BW.OfficerUI.Dialog("BorderWatchEventEditor", 520, 400, "")
+        local f = BW.OfficerUI.Dialog("BorderWatchEventEditor", 560, 450, "")
         local tl = Label(f, "Template:", "GameFontHighlight")
         tl:SetPoint("TOPLEFT", 18, -48)
         f.tid = nil
@@ -101,8 +96,9 @@ function EU:EditEvent(e, tid)
         f.host = Field(f, "Host:", -196, 200, 60)
         local dl = Label(f, "Details for this event:", "GameFontHighlight")
         dl:SetPoint("TOPLEFT", 18, -226)
-        f.details = MultiBox(f, 1000)
-        f.details:SetPoint("TOPLEFT", 14, -244)
+        f.details = MultiBox(f, E.MAX_TEXT)
+        f.detailsBar = Formatting(f, f.details, -244)
+        f.details:SetPoint("TOPLEFT", 14, -272)
         f.details:SetPoint("BOTTOMRIGHT", -14, 44)
         f.save = BW.Theme:Button(f, "Save", 90, 22)
         f.save:SetPoint("RIGHT", f.close, "LEFT", -6, 0)
@@ -144,7 +140,7 @@ local tplEditor
 function EU:EditTemplate(t)
     local E = BW.Events
     if not tplEditor then
-        local f = BW.OfficerUI.Dialog("BorderWatchTemplateEditor", 520, 400, "")
+        local f = BW.OfficerUI.Dialog("BorderWatchTemplateEditor", 560, 450, "")
         f.name = Field(f, "Name:", -50, 300, 60)
         f.kind = Field(f, "Type:", -78, 160, 30)
         local kh = Label(f, GREY .. "e.g. Main event, Sub event|r", "GameFontDisableSmall")
@@ -156,8 +152,9 @@ function EU:EditTemplate(t)
         f.notes = Field(f, "Requirements:", -162, 300, 120)
         local al = Label(f, "What it is (shown to everyone):", "GameFontHighlight")
         al:SetPoint("TOPLEFT", 18, -192)
-        f.about = MultiBox(f, 1000)
-        f.about:SetPoint("TOPLEFT", 14, -210)
+        f.about = MultiBox(f, E.MAX_TEXT)
+        f.aboutBar = Formatting(f, f.about, -210)
+        f.about:SetPoint("TOPLEFT", 14, -238)
         f.about:SetPoint("BOTTOMRIGHT", -14, 44)
         f.save = BW.Theme:Button(f, "Save", 90, 22)
         f.save:SetPoint("RIGHT", f.close, "LEFT", -6, 0)
@@ -228,12 +225,10 @@ local function Split(view, top)
     d.line2 = Label(d, "", "GameFontHighlightSmall")
     d.line2:SetPoint("TOPLEFT", d.line1, "BOTTOMLEFT", 0, -4)
     d.line2:SetPoint("RIGHT", -10, 0)
-    d.body = Label(d, "", "GameFontHighlightSmall")
+    -- the description: formatted (headings, colours...) and scrolls when long
+    d.body = Lib().HtmlBox(d, { bare = true, font = "GameFontHighlightSmall", escape = true })
     d.body:SetPoint("TOPLEFT", d.line2, "BOTTOMLEFT", 0, -10)
-    d.body:SetPoint("RIGHT", -10, 0)
-    d.body:SetJustifyV("TOP")
-    d.body:SetWordWrap(true)
-    if d.body.SetMaxLines then d.body:SetMaxLines(9) end
+    d.body:SetPoint("BOTTOMRIGHT", -8, 40) -- above the buttons
     d.btns = {}
     for i = 1, 6 do
         local b = BW.Theme:Button(d, "", 96, 22)
@@ -275,9 +270,20 @@ local function BuildUpcoming(view)
     view.new:SetScript("OnClick", function() EU:EditEvent(nil, nil) end)
     local d = Split(view, -30)
     -- sign-ups
+    -- sign-ups sit at the bottom, above the buttons; who's going grows
+    -- upwards, and the description scrolls in the space left above
+    d.going = Label(d, "", "GameFontHighlightSmall")
+    d.going:SetPoint("BOTTOMLEFT", 10, 40)
+    d.going:SetPoint("RIGHT", -10, 0)
+    d.going:SetJustifyH("LEFT")
+    d.going:SetWordWrap(true)
     d.signRow = CreateFrame("Frame", nil, d)
-    d.signRow:SetPoint("TOPLEFT", d.body, "BOTTOMLEFT", 0, -10)
+    d.signRow:SetPoint("BOTTOMLEFT", d.going, "TOPLEFT", 0, 6)
     d.signRow:SetSize(330, 24)
+    d.body:ClearAllPoints()
+    d.body:SetPoint("TOPLEFT", d.line2, "BOTTOMLEFT", 0, -10)
+    d.body:SetPoint("RIGHT", -8, 0)
+    d.body:SetPoint("BOTTOM", d.signRow, "TOP", 0, 8)
     d.sign = {}
     local order = { "yes", "maybe", "no" }
     for i, st in ipairs(order) do
@@ -286,11 +292,6 @@ local function BuildUpcoming(view)
         b.status = st
         d.sign[i] = b
     end
-    d.going = Label(d, "", "GameFontHighlightSmall")
-    d.going:SetPoint("TOPLEFT", d.signRow, "BOTTOMLEFT", 0, -8)
-    d.going:SetPoint("RIGHT", -10, 0)
-    d.going:SetJustifyV("TOP")
-    d.going:SetWordWrap(true)
     d.extra = { d.signRow, d.going }
 
     function view:Refresh()
@@ -340,7 +341,7 @@ local function BuildUpcoming(view)
             d.title:SetText(Esc(c.title))
             d.line1:SetText(date("%A %B %d, %I:%M %p", c.t) .. "  " .. GREY .. Relative(c.t) .. "|r")
             d.line2:SetText(GREY .. "From the guild calendar" .. (c.by and (", by " .. BW:Short(c.by)) or "") .. "|r")
-            d.body:SetText("Sign up for this one in the in-game calendar.")
+            d.body:SetDoc("Sign up for this one in the in-game calendar.")
             d.signRow:Hide()
             d.going:SetText("")
             SetButtons(d, { { "Open calendar", function() Cal:OpenBlizzardCalendar() end, width = 120 } })
@@ -356,9 +357,9 @@ local function BuildUpcoming(view)
         if tpl and tpl.notes ~= "" then parts[#parts + 1] = GOLD .. "Requirements|r " .. Esc(tpl.notes) end
         d.line2:SetText(table.concat(parts, "    "))
         local body = {}
-        if e.details ~= "" then body[#body + 1] = Esc(e.details) end
-        if tpl and tpl.about ~= "" then body[#body + 1] = GREY .. Esc(tpl.about) .. "|r" end
-        d.body:SetText(#body > 0 and table.concat(body, "\n\n") or (GREY .. "No details yet.|r"))
+        if e.details ~= "" then body[#body + 1] = e.details end
+        if tpl and tpl.about ~= "" then body[#body + 1] = tpl.about end
+        d.body:SetDoc(#body > 0 and table.concat(body, "\n\n") or "[i]No details yet.[/i]")
         -- sign-ups
         local mine = E:MyStatus(e.id)
         d.signRow:SetShown(not e.cancelled)
@@ -446,7 +447,7 @@ local function BuildTemplates(view)
         if tp.location ~= "" then l1[#l1 + 1] = Esc(tp.location) end
         d.line1:SetText(table.concat(l1, "  -  "))
         d.line2:SetText(tp.notes ~= "" and (GOLD .. "Requirements|r " .. Esc(tp.notes)) or "")
-        d.body:SetText(tp.about ~= "" and Esc(tp.about) or (GREY .. "No description yet.|r"))
+        d.body:SetDoc(tp.about ~= "" and tp.about or "[i]No description yet.[/i]")
         if officer then
             SetButtons(d, {
                 { "Schedule", function() EU:EditEvent(nil, tp.id) end, width = 80 },

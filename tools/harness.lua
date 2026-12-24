@@ -991,6 +991,54 @@ run("Map: hears guildmates (OpenMap or Border Watch) and draws them on Blizzard'
   WorldMapFrame = nil
 end)
 
+
+run("Events: long, formatted descriptions are shown in full (scrolling), with a formatting toolbar", function()
+  local E, EU = BW.Events, BW.EventsUI
+  local lines = { "# Raid Night", "Guild raid night. Bosses, loot, and shenanigans.", "", "## Raid Loot Rules", "[b]Soft Reserve plus MS > OS +1[/b]" }
+  for i = 1, 40 do lines[#lines + 1] = "- Rule number " .. i .. ": one | two" end
+  lines[#lines + 1] = "- BoEs, recipes and materials are on open roll."
+  local about = table.concat(lines, "\n")
+  check(#about > 1000 and #about < E.MAX_TEXT, "test text length " .. #about)
+  local rec = E:SaveTemplate({ name = "Long one", kind = "Main event", length = "120", about = about })
+  about = about:gsub("|", "/") -- (saving turns | into /)
+  check(rec.about == about, "description cut when saved: " .. #rec.about .. " of " .. #about)
+  local b = E.DecodeTemplate(E.EncodeTemplate(rec))
+  check(b.about == about, "description changed in sync")
+  -- Information view
+  BW.UI:ShowPage("events"); local page = BW.UI._pages.events; page:ShowView("templates")
+  EU.selectedTemplate = rec.id
+  local v = page.views.templates; v:Refresh()
+  local html = rawget(v.d.body, "html")
+  check(html, "description isn't a formatted, scrolling box")
+  local t = html._text or ""
+  check(t:find("open roll.", 1, true), "end of the description missing")
+  check(t:find("<h1>Raid Night</h1>", 1, true) and t:find("<h2>Raid Loot Rules</h2>", 1, true), "headings not formatted")
+  check(t:find("|cffffd100Soft Reserve plus MS &gt; OS +1|r", 1, true), "gold text not formatted")
+  v.d.body:SetDoc("one | two"); check((html._text or ""):find("one || two", 1, true), "a | not shown as |")
+  v:Refresh()
+  -- Upcoming shows the event's details and the template's description, formatted
+  local ev = E:SaveEvent({ tid = rec.id, title = "Raid", t = time() + 3600, location = "", host = "", details = "[color=red]Bring flasks[/color]" })
+  page:ShowView("upcoming"); EU:Show(ev.id)
+  local uh = rawget(page.views.upcoming.d.body, "html")
+  local ut = uh and uh._text or ""
+  check(ut:find("|cffff4040Bring flasks|r", 1, true) and ut:find("open roll.", 1, true), "Upcoming details missing or not formatted")
+  -- editors: formatting toolbar and a scrolling text box with room for 2000 letters
+  EU:EditTemplate(rec)
+  local f = _G.BorderWatchTemplateEditor
+  check(rawget(f, "aboutBar") and #f.aboutBar.buttons == 9, "no formatting toolbar in the template editor")
+  check(rawget(f.about, "scroll") and f.about.eb._text == about, "template text box doesn't scroll / lost text")
+  local typed
+  f.about.eb.Insert = function(_, x) typed = x end
+  f.aboutBar.buttons[3]:Click()
+  check(typed == "[b][/b]", "Gold button inserted " .. tostring(typed))
+  f:Hide()
+  EU:EditEvent(ev)
+  local g = _G.BorderWatchEventEditor
+  check(rawget(g, "detailsBar") and rawget(g.details, "scroll"), "no toolbar / scrolling box in the event editor")
+  g:Hide()
+  E:Delete(ev.id)
+end)
+
 print(string.format("\n%d passed, %d failed", pass, fail))
 for _, m in ipairs(chat) do if m:find("rror") then print("CHAT:", m) end end
 os.exit(fail==0 and 0 or 1)
