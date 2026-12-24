@@ -15,7 +15,7 @@ A small Windows program for guildmates. It installs and updates Border Watch fro
 
    If the game is running, restart it after updating.
 
-**Background picture:** put `background.png` or `background.jpg` next to the .exe and it's used as the window's background. A wide picture works best. The top part shows clearly in the banner, and the rest fades behind the panels. You can also build a picture in: place `background.png` in `ui/` before building.
+**Background picture:** the guild picture in `ui/background.jpg` is built in. To use a different one, put `background.png` or `background.jpg` next to the .exe and it's used instead. A wide picture works best. The top part shows clearly in the banner, and the rest fades behind the panels.
 
 Windows may show "Windows protected your PC" the first time, because the program isn't code-signed. Click **More info → Run anyway**. The firewall may also ask once, because it connects to GitHub.
 

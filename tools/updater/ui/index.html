@@ -65,7 +65,16 @@
     padding: 24px 28px 18px;
   }
   header { display: flex; align-items: flex-end; gap: 16px; min-height: 190px; padding-bottom: 2px; }
-  header .link { align-self: flex-start; text-shadow: 0 1px 6px rgba(0,0,0,.8); }
+  header .link {
+    align-self: flex-start;
+    color: var(--ink);
+    background: rgba(12, 8, 5, 0.55);
+    border: 1px solid rgba(243, 233, 214, 0.14);
+    border-radius: 99px;
+    padding: 7px 13px;
+    backdrop-filter: blur(4px);
+  }
+  header .link:hover:not(:disabled) { background: rgba(12, 8, 5, 0.75); }
   .crest { width: 52px; height: 52px; flex: none; filter: drop-shadow(0 3px 8px rgba(0,0,0,.6)); }
   .title h1 {
     margin: 0;
