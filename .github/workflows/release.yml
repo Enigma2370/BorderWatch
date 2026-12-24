@@ -49,3 +49,26 @@ jobs:
             --notes-file dist/notes.md \
             --target "$GITHUB_SHA" \
             --latest
+
+      # The Windows updater, built from tools/updater on GitHub's machines so
+      # the .exe always matches the source. If this step fails, the release
+      # above still stands; only the updater is missing from it.
+      - name: Set up Go
+        if: steps.exists.outputs.skip != 'true'
+        continue-on-error: true
+        uses: actions/setup-go@v5
+        with:
+          go-version: '1.22'
+
+      - name: Build and attach the updater
+        if: steps.exists.outputs.skip != 'true'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          V: ${{ steps.v.outputs.version }}
+        run: |
+          cd tools/updater
+          go test ./...
+          GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build -trimpath -o BorderWatchUpdater.exe .
+          sha256sum BorderWatchUpdater.exe > BorderWatchUpdater.exe.sha256
+          gh release upload "v$V" BorderWatchUpdater.exe BorderWatchUpdater.exe.sha256 --clobber
