@@ -153,3 +153,58 @@ func TestOnlyGitHubHosts(t *testing.T) {
 		t.Error("would download over plain http")
 	}
 }
+
+func TestUninstallRestoreDelete(t *testing.T) {
+	addons := setup(t)
+	install(addons, mkzip(t, good("0.9.27")), "0.9.27")
+	install(addons, mkzip(t, good("0.9.28")), "0.9.28")
+	if backupVersion(addons) != "0.9.27" {
+		t.Fatalf("backup %q", backupVersion(addons))
+	}
+	// restore swaps the two
+	if err := restoreBackup(addons); err != nil {
+		t.Fatal(err)
+	}
+	if v := installedVersion(filepath.Join(addons, "BorderWatch")); v != "0.9.27" || backupVersion(addons) != "0.9.28" {
+		t.Fatalf("after restore: installed %q backup %q", v, backupVersion(addons))
+	}
+	// uninstall keeps it as the backup
+	if err := uninstall(addons); err != nil {
+		t.Fatal(err)
+	}
+	if hasAddon(addons) || backupVersion(addons) != "0.9.27" {
+		t.Fatalf("after uninstall: has %v backup %q", hasAddon(addons), backupVersion(addons))
+	}
+	if err := uninstall(addons); err == nil {
+		t.Error("uninstalled twice")
+	}
+	// restore with nothing installed
+	if err := restoreBackup(addons); err != nil || !hasAddon(addons) || backupVersion(addons) != "" {
+		t.Fatalf("restore into empty: %v", err)
+	}
+	install(addons, mkzip(t, good("0.9.29")), "0.9.29")
+	if err := deleteBackup(addons); err != nil || backupVersion(addons) != "" {
+		t.Fatalf("delete backup: %v", err)
+	}
+	if !hasAddon(addons) {
+		t.Error("delete backup removed the install")
+	}
+	if b, _ := os.ReadFile(filepath.Join(addons, "OtherAddon", "x.lua")); string(b) != "keep" {
+		t.Error("another addon was touched")
+	}
+	if err := deleteBackup(filepath.Dir(addons)); err == nil {
+		t.Error("deleteBackup accepted a non-AddOns folder")
+	}
+}
+
+func TestBrowse(t *testing.T) {
+	addons := setup(t)
+	iface := filepath.Dir(addons)
+	l := browse(iface)
+	if l.Usable != addons || len(l.Dirs) != 1 || !l.Dirs[0].IsAddOns {
+		t.Fatalf("%+v", l)
+	}
+	if browse(filepath.Join(iface, "nope")).Error == "" {
+		t.Error("no error for a missing folder")
+	}
+}

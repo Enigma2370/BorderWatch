@@ -69,6 +69,6 @@ jobs:
         run: |
           cd tools/updater
           go test ./...
-          GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build -trimpath -o BorderWatchUpdater.exe .
+          GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build -trimpath -ldflags=-H=windowsgui -o BorderWatchUpdater.exe .
           sha256sum BorderWatchUpdater.exe > BorderWatchUpdater.exe.sha256
           gh release upload "v$V" BorderWatchUpdater.exe BorderWatchUpdater.exe.sha256 --clobber

@@ -1,29 +1,26 @@
 // Border Watch Updater: installs the latest Border Watch release from
-// GitHub into your World of Warcraft AddOns folder.
+// GitHub into your World of Warcraft AddOns folder. This file is the part
+// that does the work; ui.go is the window, app_*.go starts it.
 //
 // What it touches, and nothing else:
 //   - reads   https://api.github.com/repos/Enigma2370/BorderWatch/releases/latest
 //   - downloads that release's BorderWatch-vX.Y.Z.zip
 //   - in your AddOns folder's parent (Interface):
-//       Interface\.BorderWatch-new     (unpacked here first; removed after)
-//       Interface\BorderWatch-backup   (your previous copy, kept until the next update)
+//     Interface\.BorderWatch-new     (unpacked here first; removed after)
+//     Interface\BorderWatch-backup   (your previous copy, kept until you delete it)
 //   - Interface\AddOns\BorderWatch     (replaced by the new copy)
 //   - BorderWatchUpdater.txt next to this program (remembers your AddOns folder)
 //
 // It never deletes anything outside those paths, never touches your saved
 // settings (they live in WTF, not AddOns), and refuses any zip that would
 // write outside the BorderWatch folder.
-//
-// Build (from tools/updater):  GOOS=windows GOARCH=amd64 go build -trimpath -o BorderWatchUpdater.exe
 package main
 
 import (
 	"archive/zip"
-	"bufio"
 	"bytes"
 	"encoding/json"
 	"errors"
-	"flag"
 	"fmt"
 	"io"
 	"net/http"
@@ -33,6 +30,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"runtime"
+	"sort"
 	"strings"
 	"time"
 )
@@ -58,71 +56,6 @@ var allowedHosts = map[string]bool{
 	"objects.githubusercontent.com":         true,
 	"release-assets.githubusercontent.com":  true,
 	"github-releases.githubusercontent.com": true,
-}
-
-var in = bufio.NewReader(os.Stdin)
-
-func main() {
-	force := flag.Bool("force", false, "reinstall even if you already have the latest version")
-	pick := flag.Bool("choose", false, "choose the AddOns folder again")
-	flag.Parse()
-
-	fmt.Println("Border Watch Updater")
-	fmt.Println("====================")
-	err := run(*force, *pick)
-	if err != nil {
-		fmt.Println()
-		fmt.Println("Nothing was changed: " + err.Error())
-	}
-	if runtime.GOOS == "windows" {
-		fmt.Println()
-		fmt.Print("Press Enter to close.")
-		in.ReadString('\n')
-	}
-	if err != nil {
-		os.Exit(1)
-	}
-}
-
-func run(force, pick bool) error {
-	addons, err := findAddOns(pick)
-	if err != nil {
-		return err
-	}
-	fmt.Println("AddOns folder:", addons)
-
-	installed := installedVersion(filepath.Join(addons, addonName))
-	if installed == "" {
-		fmt.Println("Installed: none")
-	} else {
-		fmt.Println("Installed: v" + installed)
-	}
-
-	fmt.Println("Checking GitHub for the latest release...")
-	rel, err := latestRelease()
-	if err != nil {
-		return err
-	}
-	latest := strings.TrimPrefix(rel.Tag, "v")
-	fmt.Println("Latest:    v" + latest)
-	if installed == latest && !force {
-		fmt.Println()
-		fmt.Println("You're up to date.")
-		return nil
-	}
-
-	fmt.Println("Downloading " + rel.AssetName + "...")
-	data, err := download(rel.AssetURL)
-	if err != nil {
-		return err
-	}
-	if err := install(addons, data, latest); err != nil {
-		return err
-	}
-	fmt.Println()
-	fmt.Println("Done: Border Watch v" + latest + " is installed.")
-	fmt.Println("If the game is running, type /reload (your settings are kept).")
-	return nil
 }
 
 // ---------------------------------------------------------------- AddOns folder
@@ -212,65 +145,6 @@ func candidates() []string {
 	return out
 }
 
-func ask(prompt string) string {
-	fmt.Print(prompt)
-	s, _ := in.ReadString('\n')
-	return strings.TrimSpace(s)
-}
-
-func findAddOns(pick bool) (string, error) {
-	cfg := filepath.Join(exeDir(), configName)
-	if !pick {
-		if b, err := os.ReadFile(cfg); err == nil {
-			if p := normalize(string(b)); p != "" {
-				return p, nil
-			}
-		}
-	}
-	var choice string
-	found := candidates()
-	// prefer the one that already has Border Watch
-	var withBW []string
-	for _, c := range found {
-		if _, err := os.Stat(filepath.Join(c, addonName, addonName+".toc")); err == nil {
-			withBW = append(withBW, c)
-		}
-	}
-	if len(withBW) == 1 {
-		found = withBW
-	}
-	switch {
-	case len(found) == 1:
-		a := ask("Found " + found[0] + "\nInstall Border Watch here? [Y/n] ")
-		if a == "" || strings.HasPrefix(strings.ToLower(a), "y") {
-			choice = found[0]
-		}
-	case len(found) > 1:
-		fmt.Println("Found these AddOns folders:")
-		for i, c := range found {
-			fmt.Printf("  %d) %s\n", i+1, c)
-		}
-		a := ask("Type the number of the one WoW Forever uses (or Enter to type a folder): ")
-		var n int
-		if _, err := fmt.Sscanf(a, "%d", &n); err == nil && n >= 1 && n <= len(found) {
-			choice = found[n-1]
-		}
-	}
-	for choice == "" {
-		a := ask("Paste or drag in your WoW Forever AddOns folder (…\\Interface\\AddOns), or Enter to quit:\n> ")
-		if a == "" {
-			return "", errors.New("no AddOns folder chosen")
-		}
-		if choice = normalize(a); choice == "" {
-			fmt.Println("That isn't an Interface\\AddOns folder (or a game folder with exactly one). Try again.")
-		}
-	}
-	if err := os.WriteFile(cfg, []byte(choice+"\n"), 0o644); err != nil {
-		fmt.Println("(Couldn't remember this folder for next time: " + err.Error() + ")")
-	}
-	return choice, nil
-}
-
 func installedVersion(dir string) string {
 	b, err := os.ReadFile(filepath.Join(dir, addonName+".toc"))
 	if err != nil {
@@ -289,6 +163,8 @@ type release struct {
 	Tag       string
 	AssetName string
 	AssetURL  string
+	Notes     string
+	Published string
 }
 
 var client = &http.Client{
@@ -343,8 +219,10 @@ func latestRelease() (*release, error) {
 		return nil, err
 	}
 	var r struct {
-		Tag    string `json:"tag_name"`
-		Assets []struct {
+		Tag       string `json:"tag_name"`
+		Body      string `json:"body"`
+		Published string `json:"published_at"`
+		Assets    []struct {
 			Name string `json:"name"`
 			URL  string `json:"browser_download_url"`
 		} `json:"assets"`
@@ -357,7 +235,11 @@ func latestRelease() (*release, error) {
 	}
 	for _, a := range r.Assets {
 		if assetRe.MatchString(a.Name) {
-			return &release{Tag: r.Tag, AssetName: a.Name, AssetURL: a.URL}, nil
+			notes := r.Body
+			if len(notes) > 20000 {
+				notes = notes[:20000]
+			}
+			return &release{Tag: r.Tag, AssetName: a.Name, AssetURL: a.URL, Notes: notes, Published: r.Published}, nil
 		}
 	}
 	return nil, errors.New("the latest release has no BorderWatch zip")
@@ -507,8 +389,182 @@ func install(addons string, data []byte, version string) error {
 		removeOurs(staged, iface)
 		return fmt.Errorf("couldn't put the new Border Watch in place: %v", err)
 	}
-	if hadOld {
-		fmt.Println("Your previous copy is kept in " + backup)
+	return nil
+}
+
+// ---------------------------------------------------------------- folder memory
+
+func configPath() string { return filepath.Join(exeDir(), configName) }
+
+func loadFolder() string {
+	b, err := os.ReadFile(configPath())
+	if err != nil {
+		return ""
+	}
+	return normalize(string(b))
+}
+
+func saveFolder(p string) error { return os.WriteFile(configPath(), []byte(p+"\n"), 0o644) }
+
+// The saved folder, else the one detected AddOns folder (preferring one that
+// already has Border Watch), else "".
+func autoFolder() string {
+	if p := loadFolder(); p != "" {
+		return p
+	}
+	found := candidates()
+	var withBW []string
+	for _, c := range found {
+		if hasAddon(c) {
+			withBW = append(withBW, c)
+		}
+	}
+	if len(withBW) == 1 {
+		return withBW[0]
+	}
+	if len(found) == 1 {
+		return found[0]
+	}
+	return ""
+}
+
+func hasAddon(addons string) bool {
+	_, err := os.Stat(filepath.Join(addons, addonName, addonName+".toc"))
+	return err == nil
+}
+
+// ---------------------------------------------------------------- backup / uninstall
+
+func backupPath(addons string) string { return filepath.Join(filepath.Dir(addons), backupName) }
+
+// Version of the backup copy, "" if there is none ("?" if it has no version).
+func backupVersion(addons string) string {
+	b := backupPath(addons)
+	if st, err := os.Stat(b); err != nil || !st.IsDir() {
+		return ""
+	}
+	if v := installedVersion(b); v != "" {
+		return v
+	}
+	return "?"
+}
+
+func deleteBackup(addons string) error {
+	if !validAddOns(addons) {
+		return errors.New("that isn't an AddOns folder")
+	}
+	return removeOurs(backupPath(addons), filepath.Dir(addons))
+}
+
+// Uninstall moves Border Watch out of AddOns into the backup slot (replacing
+// any older backup), so it can still be restored. Delete backup removes it.
+func uninstall(addons string) error {
+	if !validAddOns(addons) || !hasAddon(addons) {
+		return errors.New("Border Watch isn't installed in that folder")
+	}
+	iface := filepath.Dir(addons)
+	if err := removeOurs(backupPath(addons), iface); err != nil {
+		return err
+	}
+	if err := os.Rename(filepath.Join(addons, addonName), backupPath(addons)); err != nil {
+		return fmt.Errorf("couldn't move Border Watch out of AddOns (is a file from it open?): %v", err)
 	}
 	return nil
+}
+
+// Restore puts the backup back into AddOns. Whatever is installed now
+// becomes the backup, so the two simply swap.
+func restoreBackup(addons string) error {
+	if !validAddOns(addons) || backupVersion(addons) == "" {
+		return errors.New("there's no backup to restore")
+	}
+	iface := filepath.Dir(addons)
+	target := filepath.Join(addons, addonName)
+	backup := backupPath(addons)
+	staged := filepath.Join(iface, newDirName)
+	if err := removeOurs(staged, iface); err != nil {
+		return err
+	}
+	if err := os.Rename(backup, staged); err != nil {
+		return err
+	}
+	if _, err := os.Stat(target); err == nil {
+		if err := os.Rename(target, backup); err != nil {
+			os.Rename(staged, backup)
+			return fmt.Errorf("couldn't move the current copy aside: %v", err)
+		}
+	}
+	if err := os.Rename(staged, target); err != nil {
+		os.Rename(backup, target)
+		os.Rename(staged, backup)
+		return fmt.Errorf("couldn't put the backup in place: %v", err)
+	}
+	return nil
+}
+
+// ---------------------------------------------------------------- folder browser
+
+type dirEntry struct {
+	Name     string `json:"name"`
+	Path     string `json:"path"`
+	IsAddOns bool   `json:"isAddOns"`
+	HasBW    bool   `json:"hasBW"`
+}
+
+type listing struct {
+	Path   string     `json:"path"`
+	Parent string     `json:"parent"`
+	Dirs   []dirEntry `json:"dirs"`
+	Usable string     `json:"usable"` // the AddOns folder this path means, "" if none
+	Error  string     `json:"error,omitempty"`
+}
+
+func roots() []dirEntry {
+	var out []dirEntry
+	if runtime.GOOS == "windows" {
+		for d := 'C'; d <= 'Z'; d++ {
+			p := string(d) + `:\`
+			if _, err := os.Stat(p); err == nil {
+				out = append(out, dirEntry{Name: p, Path: p})
+			}
+		}
+	} else {
+		out = append(out, dirEntry{Name: "/", Path: "/"})
+		if h, err := os.UserHomeDir(); err == nil {
+			out = append(out, dirEntry{Name: h, Path: h})
+		}
+	}
+	return out
+}
+
+func browse(p string) listing {
+	if strings.TrimSpace(p) == "" {
+		return listing{Dirs: roots()}
+	}
+	p = filepath.Clean(strings.Trim(strings.TrimSpace(p), `"`))
+	l := listing{Path: p, Usable: normalize(p)}
+	if parent := filepath.Dir(p); parent != p {
+		l.Parent = parent
+	}
+	entries, err := os.ReadDir(p)
+	if err != nil {
+		l.Error = "Can't open this folder."
+		return l
+	}
+	for _, e := range entries {
+		if !e.IsDir() || strings.HasPrefix(e.Name(), "$") || strings.HasPrefix(e.Name(), ".") {
+			continue
+		}
+		c := filepath.Join(p, e.Name())
+		d := dirEntry{Name: e.Name(), Path: c, IsAddOns: validAddOns(c)}
+		if d.IsAddOns {
+			d.HasBW = hasAddon(c)
+		}
+		l.Dirs = append(l.Dirs, d)
+		if len(l.Dirs) >= 1000 {
+			break
+		}
+	}
+	sort.Slice(l.Dirs, func(i, j int) bool { return strings.ToLower(l.Dirs[i].Name) < strings.ToLower(l.Dirs[j].Name) })
+	return l
 }

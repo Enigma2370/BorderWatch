@@ -1,0 +1,684 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Border Watch Updater</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<style>
+  :root {
+    --ink: #f3e9d6;
+    --ink-dim: #c9b99c;
+    --ink-faint: #8f826c;
+    --gold: #e7b45a;
+    --gold-hi: #f6cd7d;
+    --ember: #c8562d;
+    --ok: #7fcf8a;
+    --bad: #ef7d6b;
+    --panel: rgba(18, 13, 9, 0.72);
+    --panel-edge: rgba(231, 180, 90, 0.22);
+    --line: rgba(243, 233, 214, 0.10);
+    --radius: 14px;
+    --serif: "Palatino Linotype", "Book Antiqua", Palatino, Georgia, serif;
+    --sans: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+    --mono: "Cascadia Mono", Consolas, ui-monospace, monospace;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    font: 14px/1.45 var(--sans);
+    color: var(--ink);
+    background: #140e09;
+    overflow: hidden;
+    user-select: none;
+  }
+
+  /* ---------------------------------------------------------------- backdrop */
+  .backdrop, .backdrop::after { position: fixed; inset: 0; }
+  .backdrop {
+    /* used when there's no background picture: dusk over the Barrens */
+    background:
+      radial-gradient(120% 70% at 78% 108%, rgba(200, 86, 45, 0.55), transparent 60%),
+      radial-gradient(90% 60% at 10% 0%, rgba(231, 180, 90, 0.20), transparent 60%),
+      linear-gradient(180deg, #2a1a10 0%, #1a110b 55%, #0f0a07 100%);
+    background-size: cover;
+    background-position: center;
+  }
+  /* the picture shows clearly in the banner at the top and fades
+     behind the panels */
+  .backdrop.has-art { background: var(--art) center 22% / cover no-repeat, #140e09; }
+  .backdrop::after {
+    content: "";
+    background:
+      linear-gradient(180deg, rgba(12, 8, 5, 0.05) 0%, rgba(12, 8, 5, 0.18) 20%, rgba(12, 8, 5, 0.80) 36%, rgba(12, 8, 5, 0.90) 100%),
+      linear-gradient(90deg, rgba(12, 8, 5, 0.45) 0%, transparent 40%);
+  }
+  .backdrop:not(.has-art)::after { background: none; }
+
+  /* ---------------------------------------------------------------- layout */
+  .app {
+    position: relative;
+    height: 100%;
+    display: grid;
+    grid-template-rows: auto 1fr auto;
+    gap: 18px;
+    padding: 24px 28px 18px;
+  }
+  header { display: flex; align-items: flex-end; gap: 16px; min-height: 190px; padding-bottom: 2px; }
+  header .link { align-self: flex-start; text-shadow: 0 1px 6px rgba(0,0,0,.8); }
+  .crest { width: 52px; height: 52px; flex: none; filter: drop-shadow(0 3px 8px rgba(0,0,0,.6)); }
+  .title h1 {
+    margin: 0;
+    font: 600 30px/1 var(--serif);
+    letter-spacing: 0.04em;
+    color: var(--gold-hi);
+    text-shadow: 0 2px 14px rgba(0,0,0,.95), 0 0 3px rgba(0,0,0,.8);
+  }
+  .title p {
+    margin: 5px 0 0;
+    font-size: 12px;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: var(--ink);
+    text-shadow: 0 1px 8px rgba(0,0,0,.95);
+  }
+  header .spacer { flex: 1; }
+
+  main {
+    display: grid;
+    grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+    gap: 18px;
+    min-height: 0;
+  }
+  .card {
+    background: var(--panel);
+    border: 1px solid var(--panel-edge);
+    border-radius: var(--radius);
+    backdrop-filter: blur(10px) saturate(1.1);
+    box-shadow: 0 18px 40px rgba(0,0,0,.45), inset 0 1px 0 rgba(255,255,255,.04);
+    padding: 20px 22px;
+    min-height: 0;
+  }
+  .card h2 {
+    margin: 0 0 14px;
+    font: 600 12px/1 var(--sans);
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: var(--gold);
+  }
+  .install { display: flex; flex-direction: column; gap: 16px; }
+
+  /* folder */
+  .folder { display: flex; flex-direction: column; gap: 8px; }
+  .label { font-size: 12px; color: var(--ink-faint); }
+  .path {
+    font: 12.5px/1.3 var(--mono);
+    color: var(--ink);
+    background: rgba(0,0,0,.32);
+    border: 1px solid var(--line);
+    border-radius: 9px;
+    padding: 9px 11px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    user-select: text;
+  }
+  .path.empty { color: var(--ink-faint); font-family: var(--sans); font-style: italic; }
+  .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+
+  /* versions */
+  .versions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .ver {
+    background: rgba(0,0,0,.28);
+    border: 1px solid var(--line);
+    border-radius: 11px;
+    padding: 11px 14px 12px;
+  }
+  .ver .n { font: 600 24px/1.1 var(--serif); color: var(--ink); margin-top: 4px; }
+  .ver .n.none { color: var(--ink-faint); font-size: 18px; }
+  .status {
+    display: inline-flex; align-items: center; gap: 8px;
+    font-weight: 600; font-size: 13px;
+  }
+  .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--ink-faint); box-shadow: 0 0 0 3px rgba(255,255,255,.05); }
+  .status.ok .dot { background: var(--ok); box-shadow: 0 0 10px rgba(127,207,138,.6); }
+  .status.ok { color: var(--ok); }
+  .status.up .dot { background: var(--gold); box-shadow: 0 0 10px rgba(231,180,90,.7); }
+  .status.up { color: var(--gold-hi); }
+  .status.bad .dot { background: var(--bad); }
+  .status.bad { color: var(--bad); }
+  .status.wait .dot { animation: pulse 1s ease-in-out infinite alternate; }
+  @keyframes pulse { from { opacity: .35; } to { opacity: 1; } }
+
+  /* buttons */
+  button {
+    font: 600 13px/1 var(--sans);
+    color: var(--ink);
+    background: rgba(255,255,255,.06);
+    border: 1px solid rgba(243,233,214,.16);
+    border-radius: 9px;
+    padding: 9px 14px;
+    cursor: pointer;
+    transition: background .15s, border-color .15s, transform .05s, opacity .15s;
+  }
+  button:hover:not(:disabled) { background: rgba(255,255,255,.11); border-color: rgba(243,233,214,.3); }
+  button:active:not(:disabled) { transform: translateY(1px); }
+  button:disabled { opacity: .38; cursor: default; }
+  button:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+  .primary {
+    width: 100%;
+    padding: 15px 18px;
+    font-size: 15px;
+    letter-spacing: .02em;
+    color: #2a1606;
+    background: linear-gradient(180deg, var(--gold-hi), var(--gold) 55%, #c98d34);
+    border: 1px solid #f9dc9c;
+    box-shadow: 0 6px 18px rgba(231,180,90,.25), inset 0 1px 0 rgba(255,255,255,.45);
+  }
+  .primary:hover:not(:disabled) { background: linear-gradient(180deg, #fbd994, var(--gold-hi) 55%, #d59a40); border-color: #fde6b6; }
+  .primary.quiet {
+    color: var(--ink);
+    background: rgba(255,255,255,.06);
+    border-color: rgba(243,233,214,.16);
+    box-shadow: none;
+  }
+  .primary.quiet:hover:not(:disabled) { background: rgba(255,255,255,.11); }
+  .link { background: none; border: none; padding: 6px 4px; color: var(--ink-dim); font-weight: 500; }
+  .link:hover:not(:disabled) { background: none; color: var(--gold-hi); }
+  .danger:hover:not(:disabled) { color: var(--bad); border-color: rgba(239,125,107,.5); background: rgba(239,125,107,.08); }
+
+  .backup {
+    display: flex; align-items: center; gap: 10px;
+    padding-top: 14px;
+    border-top: 1px solid var(--line);
+  }
+  .backup .what { flex: 1; color: var(--ink-dim); font-size: 13px; }
+  .backup .what b { color: var(--ink); font-weight: 600; }
+
+  .msg {
+    position: fixed; left: 50%; bottom: 22px;
+    transform: translate(-50%, 16px);
+    max-width: min(640px, calc(100% - 48px));
+    font-size: 13.5px;
+    border-radius: 11px;
+    padding: 12px 16px;
+    background: #1f3324;
+    border: 1px solid rgba(127,207,138,.45);
+    color: #d9f3dd;
+    box-shadow: 0 14px 34px rgba(0,0,0,.5);
+    opacity: 0; pointer-events: none;
+    transition: opacity .2s, transform .2s;
+    user-select: text;
+    z-index: 5;
+  }
+  .msg.err { background: #3a1d17; border-color: rgba(239,125,107,.5); color: #f8d6cf; }
+  .msg.show { opacity: 1; transform: translate(-50%, 0); pointer-events: auto; }
+  .cardhead { display: flex; align-items: baseline; justify-content: space-between; }
+  .cardhead .link { font-size: 12.5px; padding: 0; }
+
+  /* notes */
+  .notes { display: flex; flex-direction: column; }
+  .notes .when { font-size: 12px; color: var(--ink-faint); margin: -6px 0 12px; }
+  .notes .body {
+    overflow: auto;
+    min-height: 0;
+    flex: 1;
+    padding-right: 6px;
+    color: var(--ink-dim);
+    user-select: text;
+  }
+  .notes .body ul { margin: 0; padding-left: 18px; }
+  .notes .body li { margin: 0 0 9px; }
+  .notes .body li::marker { color: var(--gold); }
+  .notes .body p { margin: 0 0 9px; }
+  .notes .body h3 { font: 600 15px/1.2 var(--serif); color: var(--ink); margin: 14px 0 8px; }
+  .notes .body code { font: 12px var(--mono); background: rgba(0,0,0,.35); padding: 1px 5px; border-radius: 4px; }
+  .notes .body b { color: var(--ink); }
+  .notes .empty { color: var(--ink-faint); font-style: italic; }
+  ::-webkit-scrollbar { width: 9px; }
+  ::-webkit-scrollbar-thumb { background: rgba(243,233,214,.16); border-radius: 9px; }
+  ::-webkit-scrollbar-thumb:hover { background: rgba(243,233,214,.28); }
+
+  footer { font-size: 12px; color: var(--ink-faint); display: flex; gap: 14px; align-items: center; }
+  footer .spacer { flex: 1; }
+
+  /* ---------------------------------------------------------------- dialogs */
+  .scrim {
+    position: fixed; inset: 0;
+    background: rgba(8,5,3,.62);
+    backdrop-filter: blur(3px);
+    display: none;
+    align-items: center; justify-content: center;
+    padding: 30px;
+    z-index: 10;
+  }
+  .scrim.show { display: flex; }
+  .dialog {
+    width: min(640px, 100%);
+    max-height: 100%;
+    display: flex; flex-direction: column;
+    background: #1d140d;
+    border: 1px solid var(--panel-edge);
+    border-radius: var(--radius);
+    box-shadow: 0 30px 70px rgba(0,0,0,.6);
+    padding: 20px 22px;
+    gap: 12px;
+  }
+  .dialog h3 { margin: 0; font: 600 20px/1.2 var(--serif); color: var(--gold-hi); }
+  .dialog p { margin: 0; color: var(--ink-dim); }
+  .dialog .actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px; }
+  .dialog .go { color: #2a1606; background: linear-gradient(180deg, var(--gold-hi), var(--gold)); border-color: #f9dc9c; }
+  .dialog .go.red { color: #fff; background: linear-gradient(180deg, #e2735c, #b8452b); border-color: #f09b88; }
+
+  .pathbar { display: flex; gap: 8px; }
+  .pathbar input {
+    flex: 1; min-width: 0;
+    font: 13px var(--mono);
+    color: var(--ink);
+    background: rgba(0,0,0,.35);
+    border: 1px solid rgba(243,233,214,.18);
+    border-radius: 9px;
+    padding: 9px 11px;
+    outline: none;
+    user-select: text;
+  }
+  .pathbar input:focus { border-color: var(--gold); }
+  .list {
+    flex: 1;
+    min-height: 220px;
+    max-height: 360px;
+    overflow: auto;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    background: rgba(0,0,0,.22);
+  }
+  .item {
+    display: flex; align-items: center; gap: 10px;
+    padding: 8px 12px;
+    cursor: pointer;
+    border-bottom: 1px solid rgba(243,233,214,.05);
+  }
+  .item:hover { background: rgba(255,255,255,.06); }
+  .item .ico { width: 18px; text-align: center; color: var(--ink-faint); }
+  .item .nm { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .item.addons .ico, .item.addons .nm { color: var(--gold-hi); }
+  .badge {
+    font-size: 11px; font-weight: 600;
+    padding: 3px 7px; border-radius: 99px;
+    background: rgba(231,180,90,.15); color: var(--gold-hi);
+    border: 1px solid rgba(231,180,90,.35);
+    white-space: nowrap;
+  }
+  .badge.bw { background: rgba(127,207,138,.12); color: var(--ok); border-color: rgba(127,207,138,.35); }
+  .pickhint { font-size: 13px; color: var(--ink-faint); flex: 1; }
+  .pickhint.good { color: var(--ok); }
+</style>
+</head>
+<body>
+<div class="backdrop" id="backdrop"></div>
+
+<div class="app">
+  <header>
+    <svg class="crest" viewBox="0 0 64 64" aria-hidden="true">
+      <defs>
+        <linearGradient id="g1" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#f6cd7d"/><stop offset="1" stop-color="#b9792a"/>
+        </linearGradient>
+        <linearGradient id="g2" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#8e2f17"/><stop offset="1" stop-color="#4a160a"/>
+        </linearGradient>
+      </defs>
+      <path d="M32 3 L57 12 V30 C57 46 46 56 32 61 C18 56 7 46 7 30 V12 Z" fill="url(#g1)"/>
+      <path d="M32 9 L51 16 V30 C51 42.5 43 50.5 32 55 C21 50.5 13 42.5 13 30 V16 Z" fill="url(#g2)"/>
+      <path d="M20 37 L32 21 L44 37 M24 42 H40" fill="none" stroke="#f6cd7d" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+    </svg>
+    <div class="title">
+      <h1>Border Watch</h1>
+      <p>Updater &middot; &lt;Barrens Border Watch&gt;</p>
+    </div>
+    <div class="spacer"></div>
+    <button class="link" id="releases" title="Open the Releases page on GitHub">All releases &#8599;</button>
+  </header>
+
+  <main>
+    <section class="card install">
+      <div class="cardhead">
+        <h2 style="margin-bottom:0">Your install</h2>
+        <button id="uninstall" class="link danger" title="Take Border Watch out of AddOns (kept as the backup)">Uninstall</button>
+      </div>
+
+      <div class="folder">
+        <div class="label">AddOns folder</div>
+        <div class="path empty" id="path">Not chosen yet</div>
+        <div class="row">
+          <button id="choose">Choose folder&hellip;</button>
+          <button id="openFolder">Open in Explorer</button>
+        </div>
+      </div>
+
+      <div class="versions">
+        <div class="ver"><div class="label">Installed</div><div class="n none" id="installed">&mdash;</div></div>
+        <div class="ver"><div class="label">Latest on GitHub</div><div class="n none" id="latest">&mdash;</div></div>
+      </div>
+
+      <div class="status wait" id="status"><span class="dot"></span><span id="statusText">Checking GitHub&hellip;</span></div>
+
+      <button class="primary" id="install" disabled>Install</button>
+
+      <div class="backup">
+        <div class="what" id="backupText">No backup</div>
+        <button id="restore" title="Swap the backup and the installed copy">Restore</button>
+        <button id="deleteBackup" class="danger">Delete</button>
+      </div>
+    </section>
+
+    <section class="card notes">
+      <h2 id="notesTitle">What's new</h2>
+      <div class="when" id="when"></div>
+      <div class="body" id="notes"><span class="empty">Loading release notes&hellip;</span></div>
+    </section>
+  </main>
+
+  <footer>
+    <span>Your Border Watch settings are always kept (they live in the WTF folder, which this never touches).</span>
+    <div class="spacer"></div>
+    <button class="link" id="refresh">Check again</button>
+  </footer>
+</div>
+
+<div class="msg" id="msg"></div>
+
+<!-- folder picker -->
+<div class="scrim" id="picker">
+  <div class="dialog">
+    <h3>Choose your AddOns folder</h3>
+    <p>It's in your WoW Forever folder: <code>World of Warcraft\_forever_\Interface\AddOns</code>. Pick it below, or paste it in.</p>
+    <div class="pathbar">
+      <button id="up" title="Up one folder">&#8593;</button>
+      <input id="pathInput" spellcheck="false" placeholder="Paste a folder, then press Enter">
+    </div>
+    <div class="list" id="list"></div>
+    <div class="actions">
+      <div class="pickhint" id="pickHint"></div>
+      <button id="pickCancel">Cancel</button>
+      <button class="go" id="pickUse" disabled>Use this folder</button>
+    </div>
+  </div>
+</div>
+
+<!-- confirm -->
+<div class="scrim" id="confirm">
+  <div class="dialog" style="width:min(460px,100%)">
+    <h3 id="cTitle"></h3>
+    <p id="cText"></p>
+    <div class="actions">
+      <button id="cNo">Cancel</button>
+      <button class="go red" id="cYes"></button>
+    </div>
+  </div>
+</div>
+
+<script>
+"use strict";
+const TOKEN = "{{TOKEN}}";
+const $ = (id) => document.getElementById(id);
+let S = null;          // last state from the updater
+let busy = false;
+
+async function api(name, body) {
+  const opts = body === undefined && name === "state"
+    ? {}
+    : { method: "POST", headers: { "Content-Type": "application/json", "X-Token": TOKEN }, body: JSON.stringify(body || {}) };
+  const r = await fetch("api/" + name, opts);
+  if (!r.ok) throw new Error("The updater stopped responding (" + r.status + "). Close this window and run it again.");
+  return r.json();
+}
+
+function esc(s) {
+  return String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+
+// Changelog text -> tidy HTML (escaped first, then a few marks).
+function renderNotes(text) {
+  text = (text || "").replace(/\r/g, "").split(/\n\*\*Install:\*\*/)[0].trim();
+  if (!text) return '<span class="empty">No notes for this release.</span>';
+  const inline = (s) => esc(s)
+    .replace(/\*\*(.+?)\*\*/g, "<b>$1</b>")
+    .replace(/`([^`]+)`/g, "<code>$1</code>");
+  const blocks = [];
+  let cur = null;
+  for (const raw of text.split("\n")) {
+    const line = raw.replace(/\s+$/, "");
+    if (!line.trim()) { cur = null; continue; }
+    const bullet = line.match(/^\s*[-*]\s+(.*)$/);
+    const head = line.match(/^#{1,3}\s+(.*)$/);
+    if (head) { blocks.push({ t: "h", s: head[1] }); cur = null; }
+    else if (bullet) { cur = { t: "li", s: bullet[1] }; blocks.push(cur); }
+    else if (cur) { cur.s += " " + line.trim(); }
+    else { cur = { t: "p", s: line.trim() }; blocks.push(cur); }
+  }
+  let html = "", inList = false;
+  for (const b of blocks) {
+    if (b.t === "li" && !inList) { html += "<ul>"; inList = true; }
+    if (b.t !== "li" && inList) { html += "</ul>"; inList = false; }
+    html += b.t === "li" ? "<li>" + inline(b.s) + "</li>"
+          : b.t === "h" ? "<h3>" + inline(b.s) + "</h3>"
+          : "<p>" + inline(b.s) + "</p>";
+  }
+  return html + (inList ? "</ul>" : "");
+}
+
+function setStatus(kind, text) {
+  $("status").className = "status " + kind;
+  $("statusText").textContent = text;
+}
+
+let msgTimer = 0;
+function showMsg(text, isErr) {
+  const m = $("msg");
+  clearTimeout(msgTimer);
+  if (text) m.textContent = text;
+  m.className = "msg" + (text ? " show" : "") + (isErr ? " err" : "");
+  if (text && !isErr) msgTimer = setTimeout(() => showMsg(""), 7000);
+}
+$("msg").onclick = () => showMsg("");
+
+// Long paths: keep the drive and the last folders, e.g. C:\…\_forever_\Interface\AddOns
+function shortPath(p, max) {
+  if (p.length <= max) return p;
+  const sep = p.includes("\\") ? "\\" : "/";
+  const parts = p.split(sep);
+  const head = parts[0] + sep;
+  let tail = "";
+  for (let i = parts.length - 1; i > 0; i--) {
+    const next = sep + parts[i] + tail;
+    if (head.length + 1 + next.length > max && tail) break;
+    tail = next;
+  }
+  return head + "\u2026" + tail;
+}
+
+function render(s) {
+  S = s;
+  const has = !!s.folder;
+  $("path").textContent = has ? shortPath(s.folder, 54) : "Not chosen yet";
+  $("path").title = has ? s.folder : "";
+  $("path").classList.toggle("empty", !has);
+  $("openFolder").disabled = busy || !has;
+  $("choose").disabled = busy;
+  $("choose").textContent = has ? "Change folder\u2026" : "Choose folder\u2026";
+
+  const inst = s.installed;
+  $("installed").textContent = inst ? "v" + inst : (has ? "Not installed" : "\u2014");
+  $("installed").classList.toggle("none", !inst);
+  $("latest").textContent = s.latest ? "v" + s.latest : "\u2014";
+  $("latest").classList.toggle("none", !s.latest);
+
+  const btn = $("install");
+  btn.classList.remove("quiet");
+  if (!has) {
+    setStatus("bad", "Choose your AddOns folder to get started");
+    btn.textContent = "Choose your AddOns folder";
+    btn.disabled = busy;
+  } else if (!s.latest) {
+    if (s.latestErr) setStatus("bad", "Couldn't reach GitHub: " + s.latestErr);
+    else setStatus("wait", "Checking GitHub\u2026");
+    btn.textContent = inst ? "Update" : "Install";
+    btn.disabled = true;
+  } else if (!inst) {
+    setStatus("up", "Not installed yet");
+    btn.textContent = "Install v" + s.latest;
+    btn.disabled = busy;
+  } else if (inst === s.latest) {
+    setStatus("ok", "Up to date");
+    btn.textContent = "Reinstall v" + s.latest;
+    btn.classList.add("quiet");
+    btn.disabled = busy;
+  } else {
+    setStatus("up", "Update available");
+    btn.textContent = "Update to v" + s.latest;
+    btn.disabled = busy;
+  }
+  if (busy) setStatus("wait", busy);
+
+  $("backupText").innerHTML = s.backup
+    ? "Backup copy <b>" + (s.backup === "?" ? "(unknown version)" : "v" + esc(s.backup)) + "</b>"
+    : "No backup copy";
+  $("restore").disabled = busy || !s.backup;
+  $("deleteBackup").disabled = busy || !s.backup;
+  $("uninstall").disabled = busy || !inst;
+  $("refresh").disabled = !!busy;
+
+  $("notesTitle").textContent = s.latest ? "What's new in v" + s.latest : "What's new";
+  if (s.latest) {
+    $("notes").innerHTML = renderNotes(s.notes);
+    const d = s.published ? new Date(s.published) : null;
+    $("when").textContent = d && !isNaN(d) ? "Released " + d.toLocaleDateString(undefined, { year: "numeric", month: "long", day: "numeric" }) : "";
+  } else if (s.latestErr) {
+    $("notes").innerHTML = '<span class="empty">Release notes show here once GitHub can be reached.</span>';
+  }
+}
+
+async function act(label, name, body) {
+  busy = label;
+  showMsg("");
+  render(S);
+  try {
+    const s = await api(name, body);
+    busy = false;
+    render(s);
+    if (s.error) showMsg(s.error, true);
+    else if (s.message) showMsg(s.message, false);
+  } catch (e) {
+    busy = false;
+    render(S);
+    showMsg(e.message, true);
+  }
+}
+
+function ask(title, text, yes) {
+  return new Promise((resolve) => {
+    $("cTitle").textContent = title;
+    $("cText").textContent = text;
+    $("cYes").textContent = yes;
+    $("confirm").classList.add("show");
+    const done = (v) => { $("confirm").classList.remove("show"); $("cYes").onclick = $("cNo").onclick = null; resolve(v); };
+    $("cYes").onclick = () => done(true);
+    $("cNo").onclick = () => done(false);
+  });
+}
+
+// ---------------------------------------------------------------- picker
+let pickPath = "", pickUsable = "", pickParent = "";
+async function browse(path) {
+  const l = await api("browse", { path: path || "" });
+  pickPath = l.path || "";
+  pickUsable = l.usable || "";
+  pickParent = l.parent || "";
+  $("pathInput").value = pickPath;
+  $("up").disabled = !pickPath;
+  const list = $("list");
+  list.innerHTML = "";
+  if (l.error) list.innerHTML = '<div class="item"><span class="nm" style="color:var(--bad)">' + esc(l.error) + "</span></div>";
+  for (const d of l.dirs || []) {
+    const el = document.createElement("div");
+    el.className = "item" + (d.isAddOns ? " addons" : "");
+    el.innerHTML = '<span class="ico">' + (d.isAddOns ? "\u2605" : "\uD83D\uDCC1") + '</span><span class="nm"></span>'
+      + (d.hasBW ? '<span class="badge bw">Border Watch installed</span>' : d.isAddOns ? '<span class="badge">AddOns folder</span>' : "");
+    el.querySelector(".nm").textContent = d.name;
+    el.title = d.path;
+    el.onclick = () => browse(d.path);
+    list.appendChild(el);
+  }
+  if (!pickPath && !(l.dirs || []).length) list.innerHTML = '<div class="item"><span class="nm">Nothing here.</span></div>';
+  const hint = $("pickHint");
+  if (pickUsable) {
+    hint.textContent = "\u2713 " + (pickUsable === pickPath ? "This is an AddOns folder." : "Uses " + pickUsable);
+    hint.className = "pickhint good";
+  } else {
+    hint.textContent = pickPath ? "Keep going until you reach Interface\\AddOns." : "Start from a drive, or a detected folder (\u2605).";
+    hint.className = "pickhint";
+  }
+  $("pickUse").disabled = !pickUsable;
+}
+function openPicker() {
+  $("picker").classList.add("show");
+  browse(S && S.folder ? S.folder : "").catch((e) => showMsg(e.message, true));
+}
+$("choose").onclick = openPicker;
+$("pickCancel").onclick = () => $("picker").classList.remove("show");
+$("up").onclick = () => { if (pickPath) browse(pickParent); };
+$("pathInput").onkeydown = (e) => { if (e.key === "Enter") browse($("pathInput").value); };
+$("pickUse").onclick = async () => {
+  $("picker").classList.remove("show");
+  await act("Saving folder\u2026", "folder", { path: pickUsable });
+};
+
+// ---------------------------------------------------------------- actions
+$("install").onclick = async () => {
+  if (S && !S.folder) return openPicker();
+  if (!S || !S.latest) return;
+  await act("Installing v" + S.latest + "\u2026", "install", {});
+};
+$("refresh").onclick = () => act("Checking GitHub\u2026", "check", {});
+$("openFolder").onclick = () => api("open", { what: "folder" });
+$("releases").onclick = () => api("open", { what: "releases" });
+$("restore").onclick = async () => {
+  if (await ask("Restore the backup?", "The backup goes back into AddOns, and your current copy becomes the backup, so you can swap back any time.", "Restore"))
+    act("Restoring\u2026", "backup/restore", {});
+};
+$("deleteBackup").onclick = async () => {
+  if (await ask("Delete the backup?", "This removes the backup copy of Border Watch for good. Your installed copy and your settings aren't touched.", "Delete backup"))
+    act("Deleting backup\u2026", "backup/delete", {});
+};
+$("uninstall").onclick = async () => {
+  if (await ask("Uninstall Border Watch?", "It's taken out of your AddOns folder and kept as the backup, so you can restore it. Your settings are kept either way.", "Uninstall"))
+    act("Uninstalling\u2026", "uninstall", {});
+};
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape") { $("picker").classList.remove("show"); if ($("confirm").classList.contains("show")) $("cNo").click(); }
+});
+
+// background art, if there is any
+(function () {
+  const img = new Image();
+  img.onload = () => {
+    const b = $("backdrop");
+    b.style.setProperty("--art", "url(background)");
+    b.classList.add("has-art");
+  };
+  img.src = "background";
+})();
+
+// keep in step with the updater (and tell it the window is still open)
+async function poll() {
+  try {
+    const s = await api("state");
+    if (!busy) render(s);
+  } catch (e) { /* shown on the next action */ }
+}
+poll();
+setInterval(poll, 3000);
+</script>
+</body>
+</html>
