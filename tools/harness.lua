@@ -25,7 +25,7 @@ local defaults = {
   HookScript=function(self,k,f) self._scripts=self._scripts or {}; local old=self._scripts[k]; self._scripts[k]= old and function(...) old(...); f(...) end or f end,
   GetStringHeight=function() return 14 end,
   GetPoint=function() return "CENTER", nil, "CENTER", 0, 0 end,
-  CreateFontString=function(self) return Stub() end, CreateTexture=function(self) return Stub() end,
+  CreateFontString=function(self) return Stub() end, CreateTexture=function(self) return Stub() end, CreateMaskTexture=function(self) return Stub() end,
   GetFrameLevel=function() return 1 end, GetFrameStrata=function(self) return self._strata or "MEDIUM" end,
   SetFrameStrata=function(self,v) self._strata=v end,
   GetCursorPosition=function() return 0 end, SetEnabled=function(self,v) self._enabled=v end, SetSize=function(self,w,h) self._w=w; self._h=h end, SetWidth=function(self,w) self._w=w end, SetHeight=function(self,h) self._h=h end,
