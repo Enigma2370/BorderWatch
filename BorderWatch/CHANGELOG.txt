@@ -3,6 +3,14 @@ Guild addon for <Barrens Border Watch> on WoW Forever.
 Newest version first.
 
 ==========================================================================
+v0.9.29
+==========================================================================
+- Fixed: Lua errors from Cooldowns.lua in combat ("attempt to compare
+  local 'duration' (a secret number value)"). When the game hides
+  cooldown timers (in combat or in an instance), the cooldown tracker
+  now waits and keeps what it already had, instead of erroring.
+
+==========================================================================
 v0.9.28
 ==========================================================================
 - Events > Information: the description is shown in full. Long ones
