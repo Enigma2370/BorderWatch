@@ -1039,6 +1039,25 @@ run("Events: long, formatted descriptions are shown in full (scrolling), with a 
   E:Delete(ev.id)
 end)
 
+run("Cooldowns: hidden (secret) cooldown numbers don't error and keep the saved list", function()
+  local CD = BW.Cooldowns
+  local SECRET = setmetatable({}, { __tostring = function() return "<secret>" end })
+  local oldSecret, oldSpell, oldKnow = issecretvalue, C_Spell, IsPlayerSpell
+  issecretvalue = function(v) return v == SECRET end
+  IsPlayerSpell = function(id) return id == 17187 end
+  C_Spell = { GetSpellCooldown = function() return { startTime = SECRET, duration = SECRET } end }
+  local store, me = CD:Store(), BW:Me()
+  store[me] = { t = 1, list = { transmute = 12345 } }
+  local ok, err = pcall(CD.Scan, CD)
+  check(ok, tostring(err))
+  check(store[me] and store[me].list.transmute == 12345, "saved cooldown was lost")
+  IsPlayerSpell = function() return SECRET end
+  ok, err = pcall(CD.Scan, CD)
+  check(ok, tostring(err))
+  check(store[me] and store[me].list.transmute == 12345, "saved cooldown lost on hidden spell check")
+  issecretvalue, C_Spell, IsPlayerSpell = oldSecret, oldSpell, oldKnow
+end)
+
 print(string.format("\n%d passed, %d failed", pass, fail))
 for _, m in ipairs(chat) do if m:find("rror") then print("CHAT:", m) end end
 os.exit(fail==0 and 0 or 1)

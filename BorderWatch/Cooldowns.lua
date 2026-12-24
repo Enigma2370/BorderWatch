@@ -34,12 +34,11 @@ end
 local function SpellCooldown(id)
     if C_Spell and C_Spell.GetSpellCooldown then
         local info = C_Spell.GetSpellCooldown(id)
-        if type(info) == "table" then return info.startTime or 0, info.duration or 0 end
+        if type(info) == "table" then return info.startTime, info.duration end
     end
     local fn = rawget(_G, "GetSpellCooldown")
     if fn then
-        local s, d = fn(id)
-        return s or 0, d or 0
+        return fn(id)
     end
     return 0, 0
 end
@@ -47,29 +46,37 @@ end
 local function ItemCooldown(id)
     local fn = (C_Container and C_Container.GetItemCooldown) or rawget(_G, "GetItemCooldown")
     if not fn then return 0, 0 end
-    local s, d = fn(id)
-    return s or 0, d or 0
+    return fn(id)
 end
 
 local function Knows(spellID)
     local fn = rawget(_G, "IsPlayerSpell") or rawget(_G, "IsSpellKnown")
-    return fn and fn(spellID) or false
+    local known = fn and fn(spellID)
+    if BW.IsSecret(known) then return nil end -- hidden: nil, not false
+    return known and true or false
 end
 
 local function HasItem(itemID)
-    local n = (C_Item and C_Item.GetItemCount and C_Item.GetItemCount(itemID)) or 0
+    local n = C_Item and C_Item.GetItemCount and C_Item.GetItemCount(itemID)
+    if BW.IsSecret(n) then return nil end
+    if type(n) ~= "number" then return false end
     return n > 0
 end
 
 -- GetTime()-based cooldown -> wall-clock "ready at" (0 = ready now).
+-- nil when the game hides the numbers (secret values, e.g. in combat or
+-- inside an instance on Midnight): the scan then keeps what it had.
 local function ReadyAt(start, duration)
-    if not start or not duration or duration <= 1.5 or start <= 0 then return 0 end
+    if BW.IsSecret(start) or BW.IsSecret(duration) then return nil end
+    if type(start) ~= "number" or type(duration) ~= "number" or duration <= 1.5 or start <= 0 then return 0 end
     local left = start + duration - GetTime()
     return left > 0 and math.floor(time() + left) or 0
 end
 
--- Read our own cooldowns.
+-- Read our own cooldowns. Any number the game hides (a secret value)
+-- stops the scan and keeps the saved list as it was.
 function CD:Scan()
+    if BW:Restricted() then return end
     local store = self:Store()
     if not store then return end
     local list = {}
@@ -77,14 +84,22 @@ function CD:Scan()
         if c.spells then
             local known, ready = false, 0
             for _, id in ipairs(c.spells) do
-                if Knows(id) then
+                local k = Knows(id)
+                if k == nil then return end -- hidden right now: try again later
+                if k then
                     known = true
-                    ready = math.max(ready, ReadyAt(SpellCooldown(id)))
+                    local r = ReadyAt(SpellCooldown(id))
+                    if r == nil then return end -- hidden right now: try again later
+                    ready = math.max(ready, r)
                 end
             end
             if known then list[c.key] = ready end
+        elseif c.item and HasItem(c.item) == nil then
+            return
         elseif c.item and HasItem(c.item) then
-            list[c.key] = ReadyAt(ItemCooldown(c.item))
+            local r = ReadyAt(ItemCooldown(c.item))
+            if r == nil then return end
+            list[c.key] = r
         end
     end
     local me = BW:Me()
