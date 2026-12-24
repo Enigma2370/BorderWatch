@@ -3,6 +3,17 @@ Guild addon for <Barrens Border Watch> on WoW Forever.
 Newest version first.
 
 ==========================================================================
+v0.9.31
+==========================================================================
+- Border Watch Updater: fixed "couldn't move the old Border Watch aside
+  ... Cannot create a file when that file already exists". Windows can
+  keep a just-deleted backup folder around while something (an Explorer
+  window, antivirus) still has it open; the updater now waits for it,
+  moves it out of the way if it lingers, and retries for a moment when a
+  file is briefly locked. It also deletes read-only files. No changes to
+  the addon itself.
+
+==========================================================================
 v0.9.30
 ==========================================================================
 - New: Border Watch Updater for Windows (BorderWatchUpdater.exe on the
