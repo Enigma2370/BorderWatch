@@ -37,4 +37,6 @@ GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build -trimpath -ldflags=-H=windowsgu
 ```
 `go run .` on Linux or macOS prints the window's address, so the window can be worked on in any browser.
 
+The Windows details (icon, name, version and publisher in Properties, and a manifest that runs it as a normal user, never as admin) come from `rsrc_windows_amd64.syso`. Go links it in automatically on Windows builds. To change them, edit `res/mkres.py` (or the icon PNGs in `res/`), run `python3 tools/updater/res/mkres.py`, and commit the new `.syso`.
+
 The release workflow builds it the same way and attaches it to each release.
