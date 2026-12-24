@@ -340,16 +340,91 @@ func unpack(zr *zip.Reader, dest string) error {
 	return nil
 }
 
-// Remove one of our own folders, after checking it's exactly where we expect.
-func removeOurs(p, iface string) error {
-	if filepath.Dir(p) != iface {
-		return fmt.Errorf("refusing to remove %s", p)
-	}
-	b := filepath.Base(p)
-	if b != newDirName && b != backupName {
-		return fmt.Errorf("refusing to remove %s", p)
-	}
+const trashPrefix = ".BorderWatch-trash-"
+
+// Test hooks; the real thing otherwise.
+var (
+	removeAll = forceRemoveAll
+	rename    = os.Rename
+	settle    = 150 * time.Millisecond
+	tries     = 20 // ~3 s of waiting in total
+)
+
+// RemoveAll, but first clear read-only flags: on Windows a read-only file
+// (e.g. from an old manual unzip) otherwise can't be deleted.
+func forceRemoveAll(p string) error {
+	filepath.Walk(p, func(path string, info os.FileInfo, err error) error {
+		if err == nil && info.Mode()&0o200 == 0 {
+			os.Chmod(path, info.Mode()|0o600)
+		}
+		return nil
+	})
 	return os.RemoveAll(p)
+}
+
+// One of our own folders: exactly where we expect, with one of our names.
+func ours(p, iface string) error {
+	b := filepath.Base(p)
+	if filepath.Dir(p) != iface || (b != newDirName && b != backupName && !strings.HasPrefix(b, trashPrefix)) {
+		return fmt.Errorf("refusing to remove %s", p)
+	}
+	return nil
+}
+
+func gone(p string) bool {
+	_, err := os.Lstat(p)
+	return os.IsNotExist(err)
+}
+
+// Remove one of our own folders, after checking it's exactly where we expect.
+// Windows keeps a deleted folder in place while anything still has it open
+// (an Explorer window, antivirus, the search indexer), and then a new folder
+// can't take its name. So wait a moment for it to go, and if it's still
+// there, move it aside under a throwaway name (cleared up next time).
+func removeOurs(p, iface string) error {
+	if err := ours(p, iface); err != nil {
+		return err
+	}
+	if gone(p) {
+		return nil
+	}
+	removeAll(p)
+	for i := 0; i < tries && !gone(p); i++ {
+		time.Sleep(settle)
+		if i%5 == 4 {
+			removeAll(p)
+		}
+	}
+	if gone(p) {
+		return nil
+	}
+	t := filepath.Join(iface, fmt.Sprintf("%s%d", trashPrefix, time.Now().UnixNano()))
+	if err := renameRetry(p, t); err != nil {
+		return fmt.Errorf("couldn't clear %s: something has it open (an Explorer window, antivirus?). Close it and try again", filepath.Base(p))
+	}
+	return nil
+}
+
+// Rename, retrying for a moment while antivirus or Explorer lets go of it.
+func renameRetry(from, to string) error {
+	var err error
+	for i := 0; i < tries; i++ {
+		if err = rename(from, to); err == nil {
+			return nil
+		}
+		time.Sleep(settle)
+	}
+	return err
+}
+
+// Leftovers from earlier runs that Windows wouldn't delete at the time.
+func cleanTrash(iface string) {
+	m, _ := filepath.Glob(filepath.Join(iface, trashPrefix+"*"))
+	for _, p := range m {
+		if ours(p, iface) == nil {
+			removeAll(p)
+		}
+	}
 }
 
 func install(addons string, data []byte, version string) error {
@@ -361,6 +436,7 @@ func install(addons string, data []byte, version string) error {
 	target := filepath.Join(addons, addonName)
 	staged := filepath.Join(iface, newDirName)
 	backup := filepath.Join(iface, backupName)
+	cleanTrash(iface)
 
 	if err := removeOurs(staged, iface); err != nil {
 		return err
@@ -377,14 +453,14 @@ func install(addons string, data []byte, version string) error {
 			removeOurs(staged, iface)
 			return err
 		}
-		if err := os.Rename(target, backup); err != nil {
+		if err := renameRetry(target, backup); err != nil {
 			removeOurs(staged, iface)
-			return fmt.Errorf("couldn't move the old Border Watch aside (is a file from it open?): %v", err)
+			return fmt.Errorf("couldn't move the old Border Watch aside: something has a file from it open (the game, an Explorer window, antivirus?). Close it and try again")
 		}
 	}
-	if err := os.Rename(staged, target); err != nil {
+	if err := renameRetry(staged, target); err != nil {
 		if hadOld {
-			os.Rename(backup, target) // put the old one back
+			renameRetry(backup, target) // put the old one back
 		}
 		removeOurs(staged, iface)
 		return fmt.Errorf("couldn't put the new Border Watch in place: %v", err)
@@ -453,6 +529,7 @@ func deleteBackup(addons string) error {
 	if !validAddOns(addons) {
 		return errors.New("that isn't an AddOns folder")
 	}
+	cleanTrash(filepath.Dir(addons))
 	return removeOurs(backupPath(addons), filepath.Dir(addons))
 }
 
@@ -463,11 +540,12 @@ func uninstall(addons string) error {
 		return errors.New("Border Watch isn't installed in that folder")
 	}
 	iface := filepath.Dir(addons)
+	cleanTrash(iface)
 	if err := removeOurs(backupPath(addons), iface); err != nil {
 		return err
 	}
-	if err := os.Rename(filepath.Join(addons, addonName), backupPath(addons)); err != nil {
-		return fmt.Errorf("couldn't move Border Watch out of AddOns (is a file from it open?): %v", err)
+	if err := renameRetry(filepath.Join(addons, addonName), backupPath(addons)); err != nil {
+		return fmt.Errorf("couldn't move Border Watch out of AddOns: something has a file from it open (the game, an Explorer window, antivirus?). Close it and try again")
 	}
 	return nil
 }
@@ -482,21 +560,22 @@ func restoreBackup(addons string) error {
 	target := filepath.Join(addons, addonName)
 	backup := backupPath(addons)
 	staged := filepath.Join(iface, newDirName)
+	cleanTrash(iface)
 	if err := removeOurs(staged, iface); err != nil {
 		return err
 	}
-	if err := os.Rename(backup, staged); err != nil {
+	if err := renameRetry(backup, staged); err != nil {
 		return err
 	}
 	if _, err := os.Stat(target); err == nil {
-		if err := os.Rename(target, backup); err != nil {
-			os.Rename(staged, backup)
+		if err := renameRetry(target, backup); err != nil {
+			renameRetry(staged, backup)
 			return fmt.Errorf("couldn't move the current copy aside: %v", err)
 		}
 	}
-	if err := os.Rename(staged, target); err != nil {
-		os.Rename(backup, target)
-		os.Rename(staged, backup)
+	if err := renameRetry(staged, target); err != nil {
+		renameRetry(backup, target)
+		renameRetry(staged, backup)
 		return fmt.Errorf("couldn't put the backup in place: %v", err)
 	}
 	return nil

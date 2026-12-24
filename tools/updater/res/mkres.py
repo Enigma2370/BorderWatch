@@ -14,7 +14,7 @@ import struct
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(HERE, "..", "rsrc_windows_amd64.syso")
 
-VERSION = (1, 1, 0, 0)
+VERSION = (1, 1, 1, 0)
 STRINGS = [
     ("CompanyName", "Barrens Border Watch"),
     ("FileDescription", "Border Watch Updater"),

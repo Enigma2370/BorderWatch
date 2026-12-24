@@ -548,14 +548,18 @@ function render(s) {
     btn.textContent = "Update to v" + s.latest;
     btn.disabled = busy;
   }
+  if (has && s.gameOpen && !busy) {
+    setStatus("bad", "World of Warcraft is running: close the game to update");
+    btn.disabled = true;
+  }
   if (busy) setStatus("wait", busy);
 
   $("backupText").innerHTML = s.backup
     ? "Backup copy <b>" + (s.backup === "?" ? "(unknown version)" : "v" + esc(s.backup)) + "</b>"
     : "No backup copy";
-  $("restore").disabled = busy || !s.backup;
+  $("restore").disabled = busy || !s.backup || s.gameOpen;
   $("deleteBackup").disabled = busy || !s.backup;
-  $("uninstall").disabled = busy || !inst;
+  $("uninstall").disabled = busy || !inst || s.gameOpen;
   $("refresh").disabled = !!busy;
 
   $("notesTitle").textContent = s.latest ? "What's new in v" + s.latest : "What's new";

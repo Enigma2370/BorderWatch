@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 func mkzip(t *testing.T, files map[string]string) []byte {
@@ -206,5 +207,57 @@ func TestBrowse(t *testing.T) {
 	}
 	if browse(filepath.Join(iface, "nope")).Error == "" {
 		t.Error("no error for a missing folder")
+	}
+}
+
+// Windows can keep a deleted folder in place for a while (something has it
+// open); the update must still go through.
+func TestLingeringBackupDoesNotBlockUpdate(t *testing.T) {
+	addons := setup(t)
+	iface := filepath.Dir(addons)
+	install(addons, mkzip(t, good("0.9.28")), "0.9.28")
+	install(addons, mkzip(t, good("0.9.29")), "0.9.29") // now there's a backup (0.9.28)
+
+	oldRemove, oldSettle, oldTries := removeAll, settle, tries
+	defer func() { removeAll, settle, tries = oldRemove, oldSettle, oldTries }()
+	settle, tries = time.Millisecond, 3
+	removeAll = func(p string) error {
+		if filepath.Base(p) == backupName {
+			return nil // "deleted", but still there
+		}
+		return os.RemoveAll(p)
+	}
+	if err := install(addons, mkzip(t, good("0.9.30")), "0.9.30"); err != nil {
+		t.Fatalf("update blocked by a lingering backup: %v", err)
+	}
+	if v := installedVersion(filepath.Join(addons, "BorderWatch")); v != "0.9.30" {
+		t.Fatalf("installed %q", v)
+	}
+	if backupVersion(addons) != "0.9.29" {
+		t.Fatalf("backup %q", backupVersion(addons))
+	}
+	trash, _ := filepath.Glob(filepath.Join(iface, trashPrefix+"*"))
+	if len(trash) != 1 {
+		t.Fatalf("expected the old backup moved aside, got %v", trash)
+	}
+	// next run clears the leftover
+	removeAll = forceRemoveAll
+	install(addons, mkzip(t, good("0.9.31")), "0.9.31")
+	if trash, _ := filepath.Glob(filepath.Join(iface, trashPrefix+"*")); len(trash) != 0 {
+		t.Errorf("leftover not cleared: %v", trash)
+	}
+	if err := removeOurs(filepath.Join(iface, trashPrefix+"x", "..", "AddOns"), iface); err == nil {
+		t.Error("removeOurs accepted a path that isn't ours")
+	}
+}
+
+func TestRemovesReadOnlyFiles(t *testing.T) {
+	addons := setup(t)
+	install(addons, mkzip(t, good("0.9.28")), "0.9.28")
+	install(addons, mkzip(t, good("0.9.29")), "0.9.29")
+	b := backupPath(addons)
+	os.Chmod(filepath.Join(b, "Core.lua"), 0o444)
+	if err := deleteBackup(addons); err != nil || backupVersion(addons) != "" {
+		t.Fatalf("read-only backup not deleted: %v", err)
 	}
 }

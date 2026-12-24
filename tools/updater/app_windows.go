@@ -6,6 +6,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"syscall"
 	"time"
 	"unsafe"
@@ -79,4 +80,57 @@ func main() {
 	// No Edge or Chrome: the default browser (closes after 10 idle minutes).
 	openPath(url)
 	<-a.quit
+}
+
+var (
+	kernel32         = syscall.NewLazyDLL("kernel32.dll")
+	queryProcessName = kernel32.NewProc("QueryFullProcessImageNameW")
+)
+
+// Is the game running from this AddOns folder's install? WoW keeps addon
+// files open while it runs, so Windows won't let them be moved or replaced.
+// Matches any process started from the game folder (…\_forever_\); if its
+// path can't be read (e.g. the game runs as admin), a Wow*.exe by name.
+func gameRunning(addons string) bool {
+	if addons == "" {
+		return false
+	}
+	game := strings.ToLower(filepath.Dir(filepath.Dir(addons))) + `\`
+	snap, err := syscall.CreateToolhelp32Snapshot(syscall.TH32CS_SNAPPROCESS, 0)
+	if err != nil {
+		return false
+	}
+	defer syscall.CloseHandle(snap)
+	var e syscall.ProcessEntry32
+	e.Size = uint32(unsafe.Sizeof(e))
+	for err = syscall.Process32First(snap, &e); err == nil; err = syscall.Process32Next(snap, &e) {
+		name := strings.ToLower(syscall.UTF16ToString(e.ExeFile[:]))
+		if !strings.HasSuffix(name, ".exe") || e.ProcessID == 0 {
+			continue
+		}
+		if p := processPath(e.ProcessID); p != "" {
+			if strings.HasPrefix(strings.ToLower(p), game) {
+				return true
+			}
+		} else if strings.HasPrefix(name, "wow") {
+			return true
+		}
+	}
+	return false
+}
+
+func processPath(pid uint32) string {
+	const queryLimited = 0x1000 // PROCESS_QUERY_LIMITED_INFORMATION
+	h, err := syscall.OpenProcess(queryLimited, false, pid)
+	if err != nil {
+		return ""
+	}
+	defer syscall.CloseHandle(h)
+	buf := make([]uint16, 1024)
+	n := uint32(len(buf))
+	r, _, _ := queryProcessName.Call(uintptr(h), 0, uintptr(unsafe.Pointer(&buf[0])), uintptr(unsafe.Pointer(&n)))
+	if r == 0 {
+		return ""
+	}
+	return syscall.UTF16ToString(buf[:n])
 }

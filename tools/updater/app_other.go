@@ -27,3 +27,6 @@ func main() {
 	fmt.Println(url)
 	<-a.quit
 }
+
+// Only checked on Windows.
+func gameRunning(addons string) bool { return false }

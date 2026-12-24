@@ -45,6 +45,7 @@ type stateJSON struct {
 	Published string `json:"published"`
 	LatestErr string `json:"latestErr"`
 	Checking  bool   `json:"checking"`
+	GameOpen  bool   `json:"gameOpen"`
 	Message   string `json:"message,omitempty"`
 	Error     string `json:"error,omitempty"`
 }
@@ -65,6 +66,7 @@ func (a *app) state() stateJSON {
 			s.Installed = "?"
 		}
 		s.Backup = backupVersion(a.folder)
+		s.GameOpen = gameRunning(a.folder)
 	}
 	if a.latest != nil {
 		s.Latest = strings.TrimPrefix(a.latest.Tag, "v")
@@ -86,12 +88,17 @@ func (a *app) check() {
 	a.latest, a.latestErr = rel, ""
 }
 
+var errGameOpen = errors.New("World of Warcraft is running. Close the game first: it keeps Border Watch's files open, so Windows won't let them be replaced")
+
 func (a *app) doInstall() (string, error) {
 	a.mu.Lock()
 	folder, rel := a.folder, a.latest
 	a.mu.Unlock()
 	if folder == "" {
 		return "", errors.New("choose your AddOns folder first")
+	}
+	if gameRunning(folder) {
+		return "", errGameOpen
 	}
 	if rel == nil {
 		a.check()
@@ -237,11 +244,19 @@ func (a *app) routes() http.Handler {
 		a.reply(w, ok(err, "Backup deleted."), err)
 	})))
 	mux.HandleFunc(base+"/api/backup/restore", a.guard(post(func(w http.ResponseWriter, r *http.Request) {
-		err := restoreBackup(a.state().Folder)
+		f := a.state().Folder
+		err := errGameOpen
+		if !gameRunning(f) {
+			err = restoreBackup(f)
+		}
 		a.reply(w, ok(err, "Backup restored. If the game is running, restart it to load it."), err)
 	})))
 	mux.HandleFunc(base+"/api/uninstall", a.guard(post(func(w http.ResponseWriter, r *http.Request) {
-		err := uninstall(a.state().Folder)
+		f := a.state().Folder
+		err := errGameOpen
+		if !gameRunning(f) {
+			err = uninstall(f)
+		}
 		a.reply(w, ok(err, "Border Watch is uninstalled. It's kept as the backup until you delete it."), err)
 	})))
 	mux.HandleFunc(base+"/api/open", a.guard(post(func(w http.ResponseWriter, r *http.Request) {
