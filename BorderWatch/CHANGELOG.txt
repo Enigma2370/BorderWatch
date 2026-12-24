@@ -10,8 +10,11 @@ v0.9.31
   keep a just-deleted backup folder around while something (an Explorer
   window, antivirus) still has it open; the updater now waits for it,
   moves it out of the way if it lingers, and retries for a moment when a
-  file is briefly locked. It also deletes read-only files. No changes to
-  the addon itself.
+  file is briefly locked. It also deletes read-only files.
+- Border Watch Updater: knows when World of Warcraft is running from
+  that folder (the game keeps addon files open, so they can't be
+  replaced) and says "close the game to update" instead of failing.
+  No changes to the addon itself.
 
 ==========================================================================
 v0.9.30
