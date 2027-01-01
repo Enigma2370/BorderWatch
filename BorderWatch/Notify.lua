@@ -1,5 +1,8 @@
 -- Border Watch: on-screen notifications (recruitment reminder, new bank
 -- requests). One popup, movable and resizable from the Settings page.
+-- Notifications can't be used in combat, so they stay out of the way then:
+-- one that's showing hides when combat starts and comes back afterwards,
+-- and one that arrives during combat waits until it's over.
 --   BW.db.notify = { point, relPoint, x, y, scale, unlocked }
 local _, BW = ...
 local N = BW:NewModule("Notify")
@@ -102,6 +105,25 @@ local function LayoutChoices(f, choices)
     return #items > 0
 end
 
+-- Combat: the notification waiting for combat to end ({ tag, autoHide }).
+local inCombat, held = false, nil
+function N:InCombat() return inCombat or (InCombatLockdown() and true or false) end
+
+local function StartTimer(f, tag, autoHide)
+    if N.hideTimer then N.hideTimer:Cancel() end
+    N.hideTimer = autoHide and C_Timer.NewTimer(autoHide, function()
+        if f.tag == tag then f:Hide() end
+    end) or nil
+end
+
+-- Take Blizzard's macro buttons ("Post it" and the like) off ours.
+local function DetachButtons(f)
+    for _, b in ipairs(f.btns) do
+        if BW.Recruit and BW.Recruit.DetachPost then BW.Recruit:DetachPost(b) end
+        if BW.Secure then BW.Secure:Detach(b) end
+    end
+end
+
 local function Resize(f)
     local c = rawget(f, "choices")
     local extra = (c and c.items and #c.items > 0) and (CHOICE_H + 8) or 0
@@ -114,7 +136,7 @@ end
 function N:Show(tag, text, buttons, autoHide, choices)
     local f = self:Frame()
     if self:Settings().unlocked then return end -- don't fight the anchor preview
-    f.tag = tag
+    f.tag, f.autoHide = tag, autoHide
     f.text:SetText(text)
     buttons = buttons or { { "OK" } }
     for i, b in ipairs(f.btns) do
@@ -143,17 +165,22 @@ function N:Show(tag, text, buttons, autoHide, choices)
     LayoutChoices(f, choices)
     Resize(f)
     f:EnableMouse(true)
+    if self:InCombat() then
+        -- keep it for after combat (its auto-hide timer starts then)
+        if self.hideTimer then self.hideTimer:Cancel(); self.hideTimer = nil end
+        held = { tag = tag, autoHide = autoHide }
+        f:Hide()
+        return
+    end
+    held = nil
     f:Show()
-    if self.hideTimer then self.hideTimer:Cancel() end
-    self.hideTimer = autoHide and C_Timer.NewTimer(autoHide, function()
-        if f.tag == tag then f:Hide() end
-    end) or nil
+    StartTimer(f, tag, autoHide)
 end
 
 -- Change the text (and choices) of a notification that is already showing.
 function N:Update(tag, text, choices)
     local f = self.frame
-    if not (f and f:IsShown() and f.tag == tag) then return end
+    if not (f and (f:IsShown() or held) and f.tag == tag) then return end
     f.text:SetText(text)
     LayoutChoices(f, choices or rawget(f, "choices"))
     Resize(f)
@@ -161,19 +188,44 @@ end
 
 function N:Hide(tag)
     local f = self.frame
+    if held and (tag == nil or held.tag == tag) then held = nil end
     if f and f:IsShown() and (tag == nil or f.tag == tag) and not self:Settings().unlocked then f:Hide() end
 end
 
 function N:IsShowing(tag)
     local f = self.frame
-    return f and f:IsShown() and f.tag == tag
+    return (f and f.tag == tag and (f:IsShown() or held ~= nil)) and true or false
 end
+
+-- Combat starts (this fires just before Blizzard locks protected frames,
+-- so the macro buttons can still be taken off): put the notification away.
+BW:On("PLAYER_REGEN_DISABLED", function()
+    inCombat = true
+    local f = N.frame
+    if not f or not f:IsShown() or N:Settings().unlocked then return end
+    DetachButtons(f)
+    held = { tag = f.tag, autoHide = f.autoHide }
+    if N.hideTimer then N.hideTimer:Cancel(); N.hideTimer = nil end
+    f:Hide()
+end)
+
+-- Combat's over: bring back whatever was waiting.
+BW:On("PLAYER_REGEN_ENABLED", function()
+    inCombat = false
+    local h = held
+    held = nil
+    local f = N.frame
+    if not h or not f or N:Settings().unlocked or f.tag ~= h.tag then return end
+    f:Show()
+    StartTimer(f, h.tag, h.autoHide)
+end)
 
 -- Unlocked: the popup stays up as a drag handle so you can place it.
 function N:SetUnlocked(on)
     local s = self:Settings()
     s.unlocked = on or nil
     local f = self:Frame()
+    if on then held = nil end
     f.anchor:SetShown(on)
     if on then
         f.tag = "anchor"

@@ -1058,6 +1058,45 @@ run("Cooldowns: hidden (secret) cooldown numbers don't error and keep the saved 
   issecretvalue, C_Spell, IsPlayerSpell = oldSecret, oldSpell, oldKnow
 end)
 
+
+run("Notifications: hidden in combat, back afterwards; ones that arrive in combat wait", function()
+  local N = BW.Notify
+  local function Ev(e) core._scripts.OnEvent(core, e) end
+  local f = N:Frame()
+  N:Settings().unlocked = nil
+  -- showing when combat starts: hides, comes back after
+  N:Show("test", "hello", { { "OK" } }, 30)
+  check(f._shown, "not shown")
+  local detached = 0
+  local oldS = BW.Secure.Detach
+  BW.Secure.Detach = function() detached = detached + 1 end
+  Ev("PLAYER_REGEN_DISABLED")
+  BW.Secure.Detach = oldS
+  check(not f._shown, "still showing in combat")
+  check(detached >= 2, "macro buttons not taken off at the start of combat")
+  check(N:IsShowing("test"), "forgotten while waiting for combat to end")
+  Ev("PLAYER_REGEN_ENABLED")
+  check(f._shown and f.text._text == "hello", "not back after combat")
+  -- arrives during combat: waits
+  local oldICL = InCombatLockdown
+  Ev("PLAYER_REGEN_DISABLED"); InCombatLockdown = function() return true end
+  N:Show("cooldown", "Cooldown ready", { { "OK" } }, 20)
+  check(not f._shown and N:IsShowing("cooldown"), "shown during combat")
+  N:Update("cooldown", "Cooldown ready!")
+  InCombatLockdown = oldICL; Ev("PLAYER_REGEN_ENABLED")
+  check(f._shown and f.text._text == "Cooldown ready!", "waiting notification not shown after combat (or not updated)")
+  -- taken back during combat: stays gone
+  Ev("PLAYER_REGEN_DISABLED")
+  N:Hide("cooldown")
+  Ev("PLAYER_REGEN_ENABLED")
+  check(not f._shown and not N:IsShowing("cooldown"), "came back after being taken back in combat")
+  -- the anchor preview (placing the notification) isn't hidden
+  N:SetUnlocked(true)
+  Ev("PLAYER_REGEN_DISABLED"); check(f._shown, "anchor preview hidden in combat")
+  Ev("PLAYER_REGEN_ENABLED"); N:SetUnlocked(false)
+  check(not f._shown, "anchor left up")
+end)
+
 print(string.format("\n%d passed, %d failed", pass, fail))
 for _, m in ipairs(chat) do if m:find("rror") then print("CHAT:", m) end end
 os.exit(fail==0 and 0 or 1)
