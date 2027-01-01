@@ -3,6 +3,15 @@ Guild addon for <Barrens Border Watch> on WoW Forever.
 Newest version first.
 
 ==========================================================================
+v0.9.32
+==========================================================================
+- Notifications stay out of the way in combat (their buttons can't be
+  used then anyway): one that's showing hides when combat starts and
+  comes back when it ends, and one that arrives during combat (a
+  cooldown, a bank request, an event reminder...) waits until combat is
+  over. Its auto-hide timer starts once it's shown.
+
+==========================================================================
 v0.9.31
 ==========================================================================
 - Border Watch Updater: fixed "couldn't move the old Border Watch aside
