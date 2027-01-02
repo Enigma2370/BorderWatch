@@ -61,6 +61,9 @@ CLASS_ICON_TCOORDS={ SHAMAN={0.25,0.5,0.25,0.5} }
 LOCALIZED_CLASS_NAMES_MALE={ SHAMAN="Shaman" }
 InCombatLockdown=function() return false end
 IsInInstance=function() return false end
+IsInGroup=function() return false end; IsInRaid=function() return false end
+UnitIsUnit=function(a,b) return a==b end; UnitIsGroupLeader=function() return false end; UnitIsConnected=function() return true end
+if not UnitClass then UnitClass=function() return "Shaman","SHAMAN" end end
 IsInGuild=function() return true end
 local myRank = "Centurion"
 GetGuildInfo=function() return "Barrens Border Watch", myRank, (myRank=="Centurion") and 2 or 8 end
@@ -204,7 +207,7 @@ local function runTour(label, expectSteps, expectRecruit)
     
   end)
 end
-runTour("officer", 12, true)
+runTour("officer", 13, true)
 run("Tour: Back and Skip", function()
   BW.Onboarding:Start(); BW.Onboarding:Go(1); BW.Onboarding:Go(1); BW.Onboarding:Go(-1); check(BW.Onboarding.index==2)
   BW.Onboarding.card.skip:Click(); check(not BW.Onboarding.active); check(BW.Onboarding.card._shown==false)
@@ -217,7 +220,7 @@ run("Tour: closing the window ends it", function()
   BW.Onboarding:Start(); BW.UI.frame:Hide(); check(not BW.Onboarding.active)
 end)
 myRank = "Grunt"; BW:UpdateRoster()
-runTour("non-officer", 11, false)
+runTour("non-officer", 12, false)
 myRank = "Centurion"; BW:UpdateRoster()
 
 ---------------- regression: the main window must have a size
@@ -282,9 +285,9 @@ run("Recruitment and Promotions live on the Officers tab (old names still work)"
   check(rp.myRank._shown == false, "officers see My Rank")
 end)
 run("Main tabs: order and names", function()
-  local want = { "Home", "Roster", "Events", "Crafting", "Bank", "Officers" }
+  local want = { "Home", "Roster", "Events", "Raiding", "Crafting", "Bank", "Officers" }
   local f = BW.UI.frame
-  for i, key in ipairs({ "home", "roster", "events", "prof", "bank", "officers" }) do
+  for i, key in ipairs({ "home", "roster", "events", "raiding", "prof", "bank", "officers" }) do
     check(f.tabs[key]._text == want[i], key .. " = " .. tostring(f.tabs[key]._text))
   end
   local p = BW.UI._pages.events
@@ -1096,6 +1099,224 @@ run("Notifications: hidden in combat, back afterwards; ones that arrive in comba
   Ev("PLAYER_REGEN_ENABLED"); N:SetUnlocked(false)
   check(not f._shown, "anchor left up")
 end)
+
+---------------- Raiding > Reserves (whispers only, no addon sync)
+do
+  local R, RL = BW.Reserves, BW.RaidLoot
+  local sent = {}        -- every chat message the addon tried to send
+  local raidList, lockdown, SECRET = {}, false, {}
+  local function Ev(e, ...) core._scripts.OnEvent(core, e, ...) end
+  local function Flush() for _ = 1, 200 do if #R.queue == 0 then break end R._Step() end end
+  local function Last() return sent[#sent] and sent[#sent].text or "" end
+  local function Say(who, text) -- someone whispers us; returns our answers
+    local n = #sent
+    Ev("CHAT_MSG_WHISPER", text, who); Flush()
+    local out = {}
+    for i = n + 1, #sent do if sent[i].to == who then out[#out + 1] = sent[i].text end end
+    return table.concat(out, "\n"), #sent - n
+  end
+  local function has(s, want) check(tostring(s):find(want, 1, true), "wanted '" .. want .. "' in: " .. tostring(s)) end
+  local saved = {}
+  local function Mock(t) for k, v in pairs(t) do saved[k] = saved[k] or { _G[k] }; _G[k] = v end end
+  Mock({
+    IsInRaid = function() return #raidList > 0 end, IsInGroup = function() return #raidList > 0 end,
+    GetNumGroupMembers = function() return #raidList end,
+    GetRaidRosterInfo = function(i) local m = raidList[i]; if m then return m[1], m[2], 1, 60, "x", m[3] or "MAGE", "", true end end,
+    UnitIsUnit = function(a) local i = tonumber(a:match("^raid(%d+)$")); return i and raidList[i][1] == "Aanga Stormbinder" or a == "player" end,
+    UnitClass = function() return "Shaman", "SHAMAN" end, UnitIsGroupLeader = function() return true end, UnitIsConnected = function() return true end,
+    IsInInstance = function() return true, "raid" end, -- the whole feature has to work in here
+    issecretvalue = function(v) return v == SECRET end,
+  })
+  C_ChatInfo.SendChatMessage = function(text, chan, _, to) check(#text <= 255, "too long: " .. #text); sent[#sent + 1] = { text = text, chan = chan, to = to } end
+  C_ChatInfo.InChatMessagingLockdown = function() return lockdown end
+  local addonMsgs, oldSend = 0, BW.Comm.Send
+  BW.Comm.Send = function() addonMsgs = addonMsgs + 1 end
+  local function Raiders(t) raidList = t; Ev("GROUP_ROSTER_UPDATE") end
+  local link = "|cnIQ4:|Hitem:278202::::::::60:::::|h[Dreampiercer]|h|r"
+
+  run("Reserves: loot lists are sound (no repeated ids or names, names parse)", function()
+    for _, key in ipairs(RL.order) do
+      local raid, ids, names = RL:Raid(key), {}, {}
+      for _, b in ipairs(raid.bosses) do
+        local parts = select(2, (b[2] .. ";"):gsub(";", ";"))
+        check(#b.items == parts, b.name .. ": " .. #b.items .. " of " .. parts)
+        for _, it in ipairs(b.items) do
+          check(not names[it.name], "twice: " .. it.name); names[it.name] = true
+          check(not it.id or not ids[it.id], "id twice: " .. tostring(it.id)); if it.id then ids[it.id] = true end
+          check(RL:Parse(raid, it.name)[1] == it, "can't type " .. it.name)
+        end
+      end
+    end
+  end)
+  run("Reserves: opening tells the raid; 2 each in 20-player raids, 1 in 10", function()
+    check(R.DefaultNeed(RL:Raid("hyjal")) == 2 and R.DefaultNeed(RL:Raid("onyxia")) == 2 and R.DefaultNeed(RL:Raid("barrow")) == 1)
+    Raiders({ { "Aanga Stormbinder", 2, "SHAMAN" }, { "Zekka", 0 }, { "Korgath", 1 }, { "Jin Karo", 0 }, { "Tazrin", 0 } })
+    R:Open("hyjal"); Flush()
+    check(#sent == 2 and sent[1].chan == "RAID", "no announcement")
+    has(sent[1].text, "Hyjal Summit: 2 each"); has(sent[2].text, "!sr check")
+  end)
+  run("Reserves: whispering a link or a name reserves, and says who you're against", function()
+    has(Say("Zekka", "!sr " .. link), "Reserved [Dreampiercer]. Against: nobody else. You have 1 of 2 left.")
+    has(Say("Jin Karo", "!SR dreampiercer"), "Against: Zekka.")
+    has(Say("Zekka", "!sr featherstorm"), "Reserved [Featherstorm Longbow]. Against: nobody else. You have 0 of 2 left.")
+    has(Say("Zekka", "!sr Votive Ring"), "no reserves left")
+    has(Say("Jin Karo", "!sr Thaloruun, Crown of the Wild King"), "Reserved [Thaloruun, Crown of the Wild King]")
+    has(Say("Tazrin", "!sr worldspine maul, votive ring"), "Reserved [Votive Ring]")
+    has(Say("Tazrin", "!sr Hexcalibur"), "I can't find \"Hexcalibur\" in Hyjal Summit")
+    has(Say("Tazrin", "!sr corrupted boots"), "Which one?")
+  end)
+  run("Reserves: check, list, left, remove, clear, all, help by whisper", function()
+    has(Say("Tazrin", "!sr check " .. link), "[Dreampiercer] (Bandalar): 2 reserves: Jin Karo, Zekka.")
+    has(Say("Zekka", "!sr check dreampiercer"), "1 competitor: Jin Karo, and you.")
+    has(Say("Zekka", "!sr check seed of eternity"), "nobody has reserved it")
+    has(Say("Zekka", "!sr list"), "Dreampiercer (against: Jin Karo); Featherstorm Longbow (against: nobody else). You have 0 of 2 left.")
+    has(Say("Zekka", "!sr"), "Your reserves:")
+    has(Say("Zekka", "!sr left"), "You have 0 of 2 left.")
+    has(Say("Zekka", "!sr Left Tusk of Umbrinoth"), "can't find") -- an item starting with a command word is still an item
+    has(Say("Zekka", "!sr remove longbow"), "Removed [Featherstorm Longbow]. You have 1 of 2 left.")
+    has(Say("Zekka", "!sr remove longbow"), "don't have")
+    has(Say("Tazrin", "!sr clear"), "Cleared 2 reserves. You have 2 of 2 left.")
+    has(Say("Tazrin", "!sr all"), "Dreampiercer - Jin Karo, Zekka")
+    has(Say("Tazrin", "!sr help"), "!sr check")
+    has(Say("Korgath", "!sr list"), "no reserves yet")
+  end)
+  run("Reserves: ordinary whispers and strangers are ignored", function()
+    local _, n = Say("Zekka", "!srsly nice pull"); check(n == 0)
+    _, n = Say("Zekka", "hello"); check(n == 0)
+    _, n = Say("Stranger", "!sr dreampiercer"); check(n == 0, "answered someone outside the raid")
+  end)
+  run("Reserves: assistants can lock and set picks by whisper, raiders can't", function()
+    has(Say("Zekka", "!sr lock"), "Only the raid leader")
+    has(Say("Zekka", "!sr set Tazrin votive ring"), "Only the raid leader")
+    has(Say("Korgath", "!sr lock"), "locked")
+    check(R:Session().locked)
+    has(Say("Zekka", "!sr votive ring"), "Reserves are locked")
+    has(Say("Zekka", "!sr remove dreampiercer"), "Reserves are locked")
+    has(Say("Zekka", "!sr check dreampiercer"), "1 competitor") -- looking still works
+    has(Say("Korgath", "!sr set Jin Karo votive ring"), "no reserves left")
+    has(Say("Korgath", "!sr set Tazrin votive ring"), "Set [Votive Ring] for Tazrin.")
+    has(Say("Korgath", "!sr unset tazrin votive ring"), "Unset [Votive Ring] for Tazrin.")
+    has(Say("Korgath", "!sr for Zekka votive ring"), "") ; has(Last(), "Reserves are locked") -- passed-on requests respect the lock
+    has(Say("Korgath", "!sr unlock"), "open"); check(not R:Session().locked)
+    Say("Korgath", "!sr for Zekka longbow"); check(sent[#sent].to == "Zekka", "the raider wasn't answered"); has(Last(), "Reserved [Featherstorm Longbow]")
+  end)
+  run("Reserves: boss fights hold replies back, then ask for lost whispers again", function()
+    lockdown = true; Ev("ENCOUNTER_START")
+    local n = #sent
+    R:Whisper("Zekka", "later"); for _ = 1, 5 do R._Step() end
+    check(#sent == n and #R.queue == 1, "sent during a fight")
+    Ev("CHAT_MSG_WHISPER", SECRET, SECRET)
+    lockdown = false; Ev("ENCOUNTER_END"); Flush()
+    check(sent[n + 1].text == "later", "held reply lost"); has(Last(), "please send it again")
+  end)
+  run("Reserves: if the game wants clicks, messages are kept for the Send button", function()
+    C_ChatInfo.SendChatMessage, saved.send = function() Ev("ADDON_ACTION_BLOCKED", "BorderWatch", "SendChatMessage()") end, C_ChatInfo.SendChatMessage
+    R:Whisper("Zekka", "click me"); R._Step(); R._Step()
+    check(R.clickOnly and #R.queue == 1, "message lost")
+    C_ChatInfo.SendChatMessage = saved.send
+    R:SendByClick(); check(Last() == "click me" and #R.queue == 0)
+    R.clickOnly = nil
+  end)
+  run("Rolls: a tied reserve rolls off, others' rolls don't count, winning isn't a +1", function()
+    local raid = RL:Raid("hyjal")
+    local d = R:AddDrop(raid.items["Dreampiercer"]); R:StartRoll(d); Flush()
+    has(Last(), "reserved by Jin Karo, Zekka")
+    Ev("CHAT_MSG_SYSTEM", "Tazrin rolls 99 (1-100)")
+    Ev("CHAT_MSG_SYSTEM", "Zekka rolls 50 (1-100)"); Ev("CHAT_MSG_SYSTEM", "Zekka rolls 100 (1-100)"); Ev("CHAT_MSG_SYSTEM", "Jin Karo rolls 50 (1-100)")
+    local rank, tie = R:Ranking(d)
+    check(#rank == 2 and tie and #tie == 2 and rank[1].v == 50, "tie not seen")
+    R:StartRoll(d, tie); Flush(); has(Last(), "tie!")
+    Ev("CHAT_MSG_SYSTEM", "Zekka rolls 10 (1-100)"); Ev("CHAT_MSG_SYSTEM", "Jin Karo rolls 80 (1-100)")
+    rank, tie = R:Ranking(d); check(rank[1].name == "Jin Karo" and not tie)
+    R:Award(d, "Jin Karo", "reserve"); Flush(); has(Last(), "Dreampiercer goes to Jin Karo (reserve)")
+    check(not R:Session().plus["Jin Karo"], "a reserve counted as +1")
+    check(table.concat(R:Reservers("Dreampiercer")) == "Zekka", "a used reserve still counts")
+    R:Undo(d); check(#R:Reservers("Dreampiercer") == 2 and #R:Session().log == 0, "undo")
+  end)
+  run("Rolls: main spec beats off spec, fewer +1s beat a higher roll", function()
+    local raid = RL:Raid("hyjal")
+    R:Session().plus = { Tazrin = 1 }
+    local d = R:AddDrop(raid.items["Seed of Eternity"]); R:StartRoll(d); Flush(); has(Last(), "/roll 99")
+    Ev("CHAT_MSG_SYSTEM", "Tazrin rolls 92 (1-100)"); Ev("CHAT_MSG_SYSTEM", "Zekka rolls 74 (1-100)"); Ev("CHAT_MSG_SYSTEM", "Korgath rolls 96 (1-99)"); Ev("CHAT_MSG_SYSTEM", "Jin Karo rolls 5 (1-10)")
+    local rank, tie = R:Ranking(d)
+    check(not tie and #rank == 3 and rank[1].name == "Zekka" and rank[2].name == "Tazrin" and rank[3].name == "Korgath", "order")
+    R:Award(d, "Zekka", "ms"); Flush(); has(Last(), "now +1"); check(R:Session().plus.Zekka == 1)
+    R:Undo(d); check(R:Session().plus.Zekka == nil)
+    R:Award(d, "Korgath", "os"); check(R:Session().plus.Korgath == nil, "off spec counted as +1"); Flush()
+  end)
+  run("Loot: opening a boss's loot lists it once, and opens the loot window", function()
+    local n = #R:Session().drops
+    Mock({ GetNumLootItems = function() return 3 end, GetLootSourceInfo = function() return "Creature-1" end,
+      GetLootSlotLink = function(i) return ({ link, "|Hitem:278519::|h[Votive Ring]|h", "|Hitem:2589::|h[Linen Cloth]|h" })[i] end })
+    Ev("LOOT_OPENED"); Ev("LOOT_OPENED")
+    check(#R:Session().drops == n + 2, "drops " .. #R:Session().drops - n)
+    check(BW.ReservesUI.loot and BW.ReservesUI.loot._shown, "no loot window")
+  end)
+  run("Pages: every view draws for the keeper", function()
+    BW.UI:OpenReserves(); check(BW.UI.current == "raiding")
+    local v = BW.UI._pages.raiding.views.reserves
+    for _, k in ipairs({ "raiders", "items", "picks", "log" }) do v:ShowPart(k) end
+    v:ShowPart("raiders"); check(#v.list.rows >= 5, "raider rows " .. #v.list.rows)
+    v:ShowPicksFor("Tazrin"); has(v.picks.mine._text, "Tazrin")
+    check(v.picks.loot.rows[2].btns[1]._text == "Reserve"); v.picks.loot.rows[2].btns[1]:Click()
+    check(#R:Session().picks.Tazrin == 1, "Set didn't reserve")
+    for _, d in ipairs(R:Session().drops) do BW.ReservesUI:OpenLoot(d); BW.ReservesUI.loot.b2:Click() end
+    local a, b = R:TooltipLines(278202); has(a, "Soft reserved by 2"); has(b, "Zekka")
+    SlashCmdList.BORDERWATCH("sr left"); has(chat[#chat], "You have 2 of 2 left")
+  end)
+  run("Ending the raid clears reserves and +1s, keeps the log", function()
+    R:Session().plus = { Zekka = 2 }
+    R:Finish(); Flush(); has(Last(), "closed")
+    check(R:Session() == nil and #R:DB().history == 1 and #R:DB().history[1].log == 1)
+    R:Open("barrow"); Flush()
+    check(next(R:Session().plus) == nil and next(R:Session().picks) == nil and R:Session().need == 1)
+    R:DB().session = nil; Flush()
+  end)
+  run("Other Border Watch users: follow the keeper's chat; assistants pass whispers on", function()
+    raidList = { { "Aanga Stormbinder", 1, "SHAMAN" }, { "Zekka", 0 }, { "Korgath", 2 }, { "Jin Karo", 0 } }; Ev("GROUP_ROSTER_UPDATE")
+    has(Say("Zekka", "!sr dreampiercer"), "aren't open")
+    Ev("CHAT_MSG_RAID", "[SR] Soft reserves are open for Hyjal Summit: 2 each. Loot...", "Zekka"); check(not R.remote, "believed a raider")
+    Ev("CHAT_MSG_RAID_LEADER", "[SR] Soft reserves are open for Hyjal Summit: 2 each. Loot...", "Korgath")
+    check(R.remote and R.remote.host == "Korgath" and R.remote.need == 2)
+    Ev("CHAT_MSG_WHISPER", "!sr " .. link, "Zekka"); Flush()
+    check(sent[#sent].to == "Korgath" and Last() == "!sr for Zekka Dreampiercer", Last())
+    R:Ask(); Flush(); check(Last() == "!sr all")
+    Ev("CHAT_MSG_WHISPER", "[SR] All reserves 1/2 (Hyjal Summit, 2 each, locked): Dreampiercer - Jin Karo, Zekka; Votive Ring - Zekka", "Korgath")
+    Ev("CHAT_MSG_WHISPER", "[SR] All reserves 2/2 (Hyjal Summit, 2 each, locked): Worldspine Maul - Korgath", "Korgath")
+    check(#R:Reservers("Dreampiercer") == 2 and #R.remote.picks.Zekka == 2 and R.remote.picks.Korgath[1] == "Worldspine Maul" and R.remote.locked)
+    R:Reserve(RL:Raid("hyjal").items["Seed of Eternity"]); Flush(); check(Last() == "!sr Seed of Eternity" and sent[#sent].to == "Korgath")
+    Ev("CHAT_MSG_WHISPER", "[SR] Reserved [Seed of Eternity]. Against: nobody else. You have 1 of 2 left.", "Korgath")
+    check(R:Picks("Aanga Stormbinder")[1] == "Seed of Eternity", "own pick not shown")
+    R:SetLocked(false); Flush(); check(Last() == "!sr unlock")
+    local v = BW.UI._pages.raiding.views.reserves
+    for _, k in ipairs({ "raiders", "items", "picks", "log" }) do v:ShowPart(k) end
+    Ev("CHAT_MSG_RAID_LEADER", "[SR] Soft reserves are closed. Thanks for raiding!", "Korgath"); check(not R.remote)
+  end)
+  run("The keeper's answers can be read back by other clients", function()
+    raidList[1][2], raidList[3][2] = 2, 1; Ev("GROUP_ROSTER_UPDATE")
+    R:Open("hyjal"); Flush()
+    for _, b in ipairs(RL:Raid("hyjal").bosses) do for i = 1, 3 do local it = b.items[i]; if it then
+      for _, who in ipairs({ "Zekka", "Korgath", "Jin Karo" }) do local p = R:Session().picks; p[who] = p[who] or {}; table.insert(p[who], it.name) end end end end
+    local n, want = #sent, 0
+    for _ in pairs(R:Session().picks) do want = want + 1 end
+    local total = #R:Session().picks.Zekka
+    Say("Zekka", "!sr all")
+    local lines = {}; for i = n + 1, #sent do lines[#lines + 1] = sent[i].text end
+    check(#lines > 1, "expected several messages")
+    R:DB().session = nil
+    R.remote = { host = "Korgath", raid = "hyjal", need = 2, picks = {} }
+    for _, l in ipairs(lines) do Ev("CHAT_MSG_WHISPER", l, "Korgath") end
+    check(#R.remote.picks.Zekka == total, #(R.remote.picks.Zekka or {}) .. " of " .. total)
+    R.remote = nil
+  end)
+  run("Reserves never use addon messages", function() check(addonMsgs == 0, addonMsgs .. " sent") end)
+
+  BW.Comm.Send = oldSend
+  C_ChatInfo.SendChatMessage, C_ChatInfo.InChatMessagingLockdown = nil, nil
+  for k, v in pairs(saved) do if k ~= "send" then _G[k] = v[1] end end
+  R:DB().session, R.remote = nil, nil
+  BW.UI:ShowPage("home")
+end
 
 print(string.format("\n%d passed, %d failed", pass, fail))
 for _, m in ipairs(chat) do if m:find("rror") then print("CHAT:", m) end end

@@ -26,9 +26,12 @@ Events.lua
 Cooldowns.lua
 Docs.lua
 Map.lua
+RaidLoot.lua
+Reserves.lua
 UI.lua
 Roster.lua
 Officers.lua
 RanksPage.lua
 EventsPage.lua
+ReservesPage.lua
 Onboarding.lua

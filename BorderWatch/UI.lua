@@ -1276,7 +1276,7 @@ StaticPopupDialogs["BORDERWATCH_EVENT"] = {
 local function OpenNotes(member) BW.Notes:Edit(member) end
 UI.OpenNotes = OpenNotes -- (the Roster pop-out has a button for it)
 -- shared building blocks for pages built in other files (Officers.lua)
-UI.lib = { Label = Label, MakeList = MakeList, Dropdown = Dropdown, BuildRecruit = BuildRecruit }
+UI.lib = { SearchBox = SearchBox, Label = Label, MakeList = MakeList, Dropdown = Dropdown, BuildRecruit = BuildRecruit }
 -- (HtmlBox, FormatBar and ScrollEdit are added to UI.lib further down)
 
 ---------------------------------------------------------------------------
@@ -2484,6 +2484,7 @@ local TABS = {
     { key = "home",     label = "Home",        build = BuildHome },
     { key = "roster",   label = "Roster",      build = function(page) BW.Roster:BuildPage(page) end },
     { key = "events",   label = "Events",      build = function(page) BW.EventsUI:BuildPage(page) end },
+    { key = "raiding",  label = "Raiding",     build = function(page) BW.ReservesUI:BuildPage(page) end },
     { key = "prof",     label = "Crafting",    build = BuildProfessions },
     { key = "bank",     label = "Bank",        build = BuildBank },
     { key = "officers", label = "Officers",    build = function(page) BW.OfficerUI:BuildPage(page) end, officer = true },
@@ -2715,6 +2716,12 @@ function UI:OpenCooldowns()
     CD:Scan()
     cdFrame:Show()
     cdFrame:Refresh()
+end
+
+function UI:OpenReserves()
+    self:Build()
+    if not self.frame:IsShown() then self.frame:Show() end
+    self:ShowPage("raiding", "reserves")
 end
 
 function UI:OpenRequests()

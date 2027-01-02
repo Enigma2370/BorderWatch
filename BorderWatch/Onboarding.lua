@@ -121,6 +121,14 @@ local STEPS = {
         page = "events", sub = "upcoming", tab = "events",
     },
     {
+        title = "Raiding",
+        text = "Soft reserves for raids. See what everyone has reserved and who you'd be rolling against, then pick your own under "
+            .. GOLD .. "My picks|r.\n\n"
+            .. "The raid leader or an assistant opens and locks the list, and their Border Watch runs the rolls and keeps the "
+            .. GOLD .. "Loot log|r. Raiders without Border Watch take part by whispering them " .. GOLD .. "!sr|r and an item.",
+        page = "raiding", sub = "reserves", tab = "raiding",
+    },
+    {
         title = "Crafting",
         text = "\"Who can make it?\" Search a recipe or a profession, or click a profession icon to list the guildmates who have it. The online ones are shown first.\n\n"
             .. "Open each of your own profession windows once so Border Watch can share your recipes with the guild. "

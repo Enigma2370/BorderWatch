@@ -635,10 +635,13 @@ SlashCmdList.BORDERWATCH = function(input)
         BW.UI:Build()
         if not BW.UI.frame:IsShown() then BW.UI.frame:Show() end
         BW.UI:ShowPage("settings")
+    elseif cmd == "sr" or cmd == "reserves" then
+        BW.Reserves:Slash((input:match("^%s*%S+%s*(.-)%s*$")))
     else
         BW:Print("Commands:")
         BW:Print("  /bbw - open or close Border Watch")
         BW:Print("  /bbw options - open the Options page (sync, scale, guild window, troubleshooting)")
+        BW:Print("  /bbw sr - open the raid's soft reserves (/bbw sr help for the !sr commands)")
         BW:Print("  /bbw help - show this list")
         BW:Print("Everything else (sync, tour, bank alt, calendar check, status, resets) is in Options.")
     end
